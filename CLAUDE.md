@@ -96,7 +96,9 @@ README.md      explains all of it
 ```
 
 We choose `<name>` when we choose the task. Read the map of `research/`,
-[research/CLAUDE.md](research/CLAUDE.md), before you read or change a file in it.
+[research/CLAUDE.md](research/CLAUDE.md), before you read or change a file in it. The
+structure of `research/` can change to fit the task. If a part of it gets in the way of
+the work, tell me.
 
 ## Commands
 
