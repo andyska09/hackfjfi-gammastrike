@@ -1,3 +1,16 @@
+# Ours
+
+.DS_Store
+handoff.md
+scratch/
+skills-lock.json
+task3data/
+
+research/code_sources/
+research/papers/*.pdf
+research/papers/*.md
+!research/papers/bibliography_index.md
+
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
