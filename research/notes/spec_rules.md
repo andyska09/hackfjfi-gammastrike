@@ -12,7 +12,7 @@ not the code.
 - Give each value once, with its unit.
 - A table of values can end with a `source` column. A cell links to the paper or the
   study in `literature/` that the value comes from, or says `ours`. A cell with no known source stays empty.
-- One word, one meaning. `GLOSSARY.md` at the repo root holds the words.
+- One word, one meaning. The [term list](learning/term_list.md) holds the words.
 - Write it in the [simple-english](../../.claude/output-styles/simple-english.md) style.
 - Write formulas in LaTeX: `$...$` inline, and a `$$` line before and after a block.
   Do not put `|` in math, because it breaks a table row. Write `\lVert x \rVert` and

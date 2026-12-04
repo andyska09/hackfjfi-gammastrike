@@ -2,10 +2,10 @@
 
 For a computer scientist with high-school physics. It explains the ideas and terms that
 Task 2 needs, in the order that you need them. Read it once from top to bottom. Later, use
-the [term list](#12-term-list).
+the [term list](term_list.md).
 
 A number marked *(ours)* is our own calculation, from the formulas in this text and the
-inputs in [section 13](#13-sources). The other facts have a source there.
+inputs in [section 12](#12-sources). The other facts have a source there.
 
 ## Contents
 
@@ -20,8 +20,7 @@ inputs in [section 13](#13-sources). The other facts have a source there.
 9. [Noise in counts](#9-noise-in-counts)
 10. [GPS and time](#10-gps-and-time)
 11. [Models](#11-models)
-12. [Term list](#12-term-list)
-13. [Sources](#13-sources)
+12. [Sources](#12-sources)
 
 ## 1. Radiation
 
@@ -423,56 +422,7 @@ a measured dose far above the model points to a fault, or to a burst from the Su
 **CARI-7**, from the US Federal Aviation Administration, is another such code. Taylor et al.
 found that an older version of CARI gave about 20 % less dose than the Hawk measured.
 
-## 12. Term list
-
-| term | meaning | unit |
-|:--|:--|:--|
-| absorbed dose $D$ | energy that radiation leaves per kg of matter | Gy |
-| alpha particle | a helium nucleus, charge +2 | |
-| alpha peak | the peak that the Cm-244 source of the Hawk makes in the spectrum | keV/µm |
-| ambient dose equivalent $H^*(10)$ | dose equivalent at 10 mm depth in a standard ball of tissue. Instruments and models give it | Sv |
-| anode | the thin wire in the centre of the TEPC. It collects the electrons | |
-| avalanche | the chain in which each electron near the anode frees more electrons | |
-| calibration | the map from channel numbers to lineal energy | |
-| channel | one bin of an MCA | |
-| cumulative dose | the sum of all dose up to a time | Gy |
-| cutoff rigidity | the lowest rigidity that a particle needs to reach a place through Earth's magnetic field | GV |
-| dead time | the time after a pulse in which the electronics cannot count | s |
-| dose equivalent $H$ | dose weighted by the quality factor: $H = Q \cdot D$ | Sv |
-| dose rate | dose per time | Gy/h |
-| equivalent dose $H_T$ | dose in an organ, weighted by the kind of particle. A protection quantity, not measured | Sv |
-| event | one particle, with the particles that it sets free, that crosses the site | |
-| EXPACS, PARMA | the program and the model of JAEA for cosmic-ray doses in the atmosphere | |
-| Fano theorem | in the simple form of the task text: what counts is density times path length, so a thin gas can stand in for a speck of tissue | |
-| Forbush decrease | a sudden drop of GCR for some days after a cloud of solar wind passes the Earth | |
-| galactic cosmic rays (GCR) | nuclei from outside the solar system, mostly protons | |
-| gamma cutoff | the value of $y$ below which the Hawk calls counts and dose "gamma": 10 keV/µm | keV/µm |
-| gas gain | the factor by which the avalanche multiplies the electrons | |
-| Geiger–Müller counter | a gas counter whose pulses all have the same size. It counts, but does not measure energy | |
-| GLE | ground level enhancement: a burst of particles from the Sun that detectors on the ground see | |
-| gray (Gy) | the unit of absorbed dose: 1 J/kg | |
-| hi-gain, lo-gain | the two MCAs of the Hawk: 256 bins of 0.1 keV/µm, and 1024 bins of 1.5 keV/µm | |
-| high voltage (HV) | the voltage on the anode | V |
-| ion | an atom or molecule that has lost or gained an electron | |
-| ionizing radiation | particles or photons that can make ions | |
-| LET $L$ | energy that a charged particle leaves per µm of its path | keV/µm |
-| lineal energy $y$ | energy of one event in the site, divided by the mean chord length | keV/µm |
-| MCA | multichannel analyser: it sorts pulses by height into a histogram | |
-| mean chord length $\bar{l}$ | the average length of random straight lines through the site: $2d/3$ for a sphere | µm |
-| mean quality factor $\bar{Q}$ | $H / D$ for a mixed field | |
-| microdosimetry | the study of energy in tiny volumes, one event at a time | |
-| Poisson noise | the random spread of a count: about $\sqrt{N}$ for $N$ events | |
-| proportional counter | a gas counter whose pulse size is in proportion to the energy | |
-| quality factor $Q$ | a weight for harm, as a function of LET (ICRP 60) | |
-| sievert (Sv) | the unit of dose equivalent | |
-| site | the tiny volume of tissue that the detector acts like: 2 µm across for the Hawk | µm |
-| solar modulation | the drop of GCR when the Sun is active | |
-| spectrum | a histogram of events over lineal energy | |
-| TEPC | tissue-equivalent proportional counter | |
-| tissue-equivalent | made of nearly the same atoms as tissue, like A-150 plastic and TE gas | |
-| UTC | the reference time of the world | |
-
-## 13. Sources
+## 12. Sources
 
 1. ICRP, *1990 Recommendations of the International Commission on Radiological
    Protection*, ICRP Publication 60, Annals of the ICRP 21 (1–3), 1991. $Q(L)$.

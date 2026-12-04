@@ -1,9 +1,11 @@
 # research/ — notes, papers and the reference code
 
 - `notes/` — working notes. `solution.md` is the solution spec, and `spec_rules.md` says
-  how to write it. `experiment_logs/` holds
+  how to write it. `roadmap.md` is the plan: the steps from the raw files to the
+  finished entry. `experiment_logs/` holds
   the experiments, one file each. `literature/` holds the studies of the topics of
-  our task. `learning/` holds explainers of the theory.
+  our task. `learning/` holds explainers of the theory. Its `term_list.md` holds the
+  words that we use, each with one meaning.
 - `code_sources/` (GITIGNORED) — reference code, **not ours**. Treat every tree in it as
   a read-only reference unless the user says otherwise. **To run** one, read
   [reference_code.md](notes/reference_code.md).
