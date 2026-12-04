@@ -27,10 +27,14 @@ instructions. If a rule seems to clash with what I ask, ask me before you act.
   options and your pick, and act after I answer.
 - Keep it simple. Simple means logic that is easy to follow, not few lines.
 - Keep diffs small. I want to read a change and know what it does.
-- Winning mindset:
+- We must win. So keep this mindset:
   1. Question your assumptions, or better, start with none. Think from first principles.
   2. Understand the problem at a deeper level than anyone else.
-  3. Go the extra mile, with my permission.
+  3. Work like a team of leading experts in the field of the task: start from the raw
+     data, use the methods and tools of that field, and prove each result with a check
+     that is not us.
+  4. Aim above the task text. What `ASSIGNMENT.md` asks for is the floor.
+  5. Go the extra mile, with my permission.
 - `research/notes/solution.md` says what our solution is now: the method, not the code.
   Write or change it by the [spec rules](research/notes/spec_rules.md).
 - Everything stays under the repo root, `handoff.md` included. Scripts, probes and build
@@ -56,8 +60,10 @@ goal is to win it.
 [INFO.md](INFO.md) is the organizers' manual: the schedule, the deadlines and how to
 submit. Each task is in `assignments/<N>/ASSIGNMENT.md`, with its data in the same folder.
 
-**Chosen task: none yet.** Choosing it is the first step. When we choose, write it here.
-After that, work only on that task.
+**Chosen task: Task 2, Aviation Microdosimetry**
+([assignments/2/ASSIGNMENT.md](assignments/2/ASSIGNMENT.md)). Work only on this task.
+[task_choice.md](research/notes/literature/task_choice.md) says why we chose it and what
+the first probes of its data found.
 
 ## Contest rules
 
@@ -77,14 +83,14 @@ merges into `main` through a pull request.
 
 ```
 assignments/   the organizers' tasks and data: input, read-only
-<name>/        our code, in one folder, named after what it does
+hawk/          our code, in one folder, named after the detector
 results/       what the code makes: figures, tables, maps
 research/      notes, papers and reference code
 scratch/       throwaway scripts and outputs (gitignored)
 README.md      explains all of it
 ```
 
-We choose `<name>` when we choose the task. Read the map of `research/`,
+Read the map of `research/`,
 [research/CLAUDE.md](research/CLAUDE.md), before you read or change a file in it. The
 structure of `research/` can change to fit the task. If a part of it gets in the way of
 the work, tell me.

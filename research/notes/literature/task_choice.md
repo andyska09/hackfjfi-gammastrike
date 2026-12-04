@@ -4,9 +4,10 @@
 of the contest. Their scripts and figures are in `scratch/task<N>/` (local, gitignored).
 A fact marked ✔ is one I ran again myself. The rest are scout findings.
 
-## Pick
+## Choice
 
-**Task 2 (Hawk TEPC).** Task 1 (XRF) is a close second. Tasks 3 and 4 are clearly behind.
+**We chose Task 2 (Hawk TEPC).** Task 1 (XRF) was a close second. Tasks 3 and 4 were
+clearly behind.
 
 We want to win one task. So the measure is: the chance to reach the finals, times the
 chance to be the best of the four finalists.
@@ -25,12 +26,14 @@ Not in `INFO.md`. Source: <https://hackfjfi.com/pravidla> and the homepage.
 
 ## Comparison
 
-The first two rows are my estimates. The poll holds 15 of 30+ teams, so I doubled it.
+The poll counts people, not teams: 27 votes on Fri evening. The two rows after it are my
+estimates. For them I assume 30 teams that split like the votes.
 
 | | 1 XRF | 2 TEPC | 3 sCT | 4 AR |
 |:--|:--|:--|:--|:--|
-| Teams | about 4 | about 4 | about 6 | about 16 |
-| Reach the finals | almost sure | almost sure | likely | uncertain |
+| Poll | 5 votes, 19 % | 6 votes, 22 % | 6 votes, 22 % | 10 votes, 37 % |
+| Teams | about 6 | about 7 | about 7 | about 11 |
+| Reach the finals | likely | likely | likely | uncertain |
 | Outside judge: a check that is not us | partial | strong | partial | hidden |
 | Room above what every team does | open-ended | large | small | capped at 100 points |
 | Steps only humans can do | none | none | none | film outdoors before sunset (15:59) |
@@ -48,7 +51,7 @@ Why Task 2 before Task 1:
    a table, and a byte-for-byte diff needs no physics. In Task 1 we must defend the physics
    of layered samples in front of the professor who publishes on it.
 
-Why not Task 4: about 16 teams want 4 seats. The rubric caps the score. The scout found
+Why not Task 4: about 11 teams want 4 seats. The rubric caps the score. The scout found
 every trap in the data in one hour, so other teams find them too. Safari on iPhone has no
 WebXR (the browser feature for AR), so the points for "stable while walking" are hard.
 
