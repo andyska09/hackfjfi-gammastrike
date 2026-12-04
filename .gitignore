@@ -5,6 +5,7 @@ handoff.md
 scratch/
 skills-lock.json
 task3data/
+*.local.*
 
 research/code_sources/
 research/papers/*.pdf
