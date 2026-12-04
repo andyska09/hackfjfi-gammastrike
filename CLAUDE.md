@@ -33,14 +33,8 @@ instructions. If a rule seems to clash with what I ask, ask me before you act.
   1. Question your assumptions, or better, start with none. Think from first principles.
   2. Understand the problem at a deeper level than anyone else.
   3. Go the extra mile, with my permission.
-- **Task specs** in `research/notes/tasks/` say what our solution for a task is now: the
-  method, not the code. Write or change one by the
-  [spec rules](research/notes/tasks/README.md).
-- The design and the results of each experiment go to one file in
-  `research/notes/experiment_logs/`, in the shape that its
-  [README](research/notes/experiment_logs/README.md) gives. A paper's method goes to a
-  paper spec in `research/notes/literature/specs/`, by its
-  [README](research/notes/literature/specs/README.md).
+- `research/notes/solution.md` says what our solution is now: the method, not the code.
+  Write or change it by the [spec rules](research/notes/spec_rules.md).
 - Everything stays under the repo root, `handoff.md` included. Scripts, probes and build
   artifacts go in `scratch/` (gitignored), never in `/tmp` or a session scratchpad.
 - **I stage, commit and push.** Use git only to read.
@@ -92,9 +86,17 @@ After that, work only on that task.
 Our team shares this repo. Each person works on their own branch (Ondřej: `ondrej`) and
 merges into `main` through a pull request.
 
-- `assignments/` holds the organizers' task files and data. It is read-only.
-- `research/` holds the notes, the papers and the reference code. Read its map,
-  [research/CLAUDE.md](research/CLAUDE.md), before you read or change a file in it.
+```
+assignments/   the organizers' tasks and data: input, read-only
+<name>/        our code, in one folder, named after what it does
+results/       what the code makes: figures, tables, maps
+research/      notes, papers and reference code
+scratch/       throwaway scripts and outputs (gitignored)
+README.md      explains all of it
+```
+
+We choose `<name>` when we choose the task. Read the map of `research/`,
+[research/CLAUDE.md](research/CLAUDE.md), before you read or change a file in it.
 
 ## Commands
 
@@ -119,8 +121,7 @@ The line length is 120: `pyproject.toml` sets it for black, and `.pylintrc` for 
 
 ### Issue tracker
 
-None: the task specs in `research/notes/tasks/` take the place of issues. If a skill says
-to publish to an issue tracker, give the result in the chat.
+None. If a skill says to publish to an issue tracker, give the result in the chat.
 
 ### Domain docs
 
