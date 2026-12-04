@@ -1,7 +1,5 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
-
 ## Rules — every AI agent follows these, in every reply and every change
 
 These rules are not optional. They come before your own defaults and before any skill's
@@ -53,19 +51,10 @@ for approval before you touch another file. The only exception: I tell you to ru
 ## What this repository is
 
 Our team's entry for [HackFJFI 2026](https://hackfjfi.com), a hackathon at FJFI ČVUT. The
-goal is to win it. Each team solves one of four tasks. The jury reviews every solution
-and picks four finalists per task. Each finalist gives a 5 min talk and takes 5 min of
-questions.
+goal is to win it.
 
 [INFO.md](INFO.md) is the organizers' manual: the schedule, the deadlines and how to
-submit. Each task is in `assignments/<N>/ASSIGNMENT.md`, with its data in the same folder:
-
-| N | Task | What we build |
-| --- | --- | --- |
-| 1 | Scanning X-ray fluorescence | element maps of an unknown sample from 5,300 spectra on a 53 × 100 grid |
-| 2 | Aviation microdosimetry | tools that read, correct, plot and analyse data of the Hawk TEPC detector |
-| 3 | Synthetic CT quality | one Python command: register each sCT to its pCT, HU difference maps, MAE, PSNR, SSIM |
-| 4 | Gamma survey in AR | an analysis pipeline (isolines, nuclide maps) and an AR viewer on a phone with GPS |
+submit. Each task is in `assignments/<N>/ASSIGNMENT.md`, with its data in the same folder.
 
 **Chosen task: none yet.** Choosing it is the first step. When we choose, write it here.
 After that, work only on that task.
@@ -102,20 +91,11 @@ the work, tell me.
 
 ## Commands
 
-[uv](https://docs.astral.sh/uv/) runs everything. `uv sync` installs Python and the
-pinned packages of `pyproject.toml` into `.venv`. Run every Python command through
+[uv](https://docs.astral.sh/uv/) runs everything. Run every Python command through
 `uv run`, and add a package with `uv add <name>`.
 
 Run `pytest tests/`, never bare `pytest`, because `research/code_sources/` can hold tests
 of its own.
-
-```bash
-uv sync                                                # install
-uv add <name>                                          # add a package; --dev for a dev tool
-uv run python <file>.py                                # run a script
-uv run pytest tests/test_conventions.py                # one file
-uv run pytest tests/test_conventions.py -k docstrings  # one test
-```
 
 The line length is 120: `pyproject.toml` sets it for black, and `.pylintrc` for pylint.
 
