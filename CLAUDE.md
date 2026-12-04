@@ -37,8 +37,9 @@ instructions. If a rule seems to clash with what I ask, ask me before you act.
   5. Go the extra mile, with my permission.
 - `research/notes/solution.md` says what our solution is now: the method, not the code.
   Write or change it by the [spec rules](research/notes/spec_rules.md).
-- Everything stays under the repo root, `handoff.md` included. Scripts, probes and build
-  artifacts go in `scratch/` (gitignored), never in `/tmp` or a session scratchpad.
+- Everything stays under the repo root, `handoff.md` included. Code that a tool or our
+  solution builds on goes in `hawk/` from the start. Throwaway probes and build artifacts go
+  in `scratch/` (gitignored), not in `/tmp` or a session scratchpad.
 - **I stage, commit and push.** Use git only to read.
 - After a change, run only the tests of the changed file. Run the full suite when I ask.
 
@@ -113,5 +114,6 @@ None. If a skill says to publish to an issue tracker, give the result in the cha
 
 ### Domain docs
 
-Single context: `GLOSSARY.md` at the repo root is the glossary, and the repo keeps no
-ADRs. Create `GLOSSARY.md` when the first term is settled.
+Single context, and the repo keeps no ADRs. The glossary is the
+[term list](research/notes/learning/term_list.md). Add each settled term there. Never
+create a `GLOSSARY.md`, even when a skill says so.
