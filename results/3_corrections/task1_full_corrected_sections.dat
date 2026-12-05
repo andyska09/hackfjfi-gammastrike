@@ -1,0 +1,18 @@
+# fault, first [UTC], last [UTC], rows, correction
+gps_gap, 2005-01-20T03:00:11, 2005-01-20T03:12:19, 13, none
+voltage, 2005-01-20T03:00:11, 2005-01-20T03:00:11, 1, voltage_corrected
+zero_fix, 2005-01-20T03:12:19, 2005-01-20T03:12:19, 1, zero_fix_removed
+west_flag, 2005-01-20T03:13:20, 2005-01-20T03:47:02, 35, longitude_flipped
+dose_event, 2005-01-20T06:44:22, 2005-01-20T07:56:01, 73, none
+voltage, 2005-01-20T06:53:25, 2005-01-20T07:44:07, 52, voltage_corrected
+gps_gap, 2005-01-20T06:58:33, 2005-01-20T06:59:30, 2, position_filled
+temperature, 2005-01-20T07:03:28, 2005-01-20T07:23:18, 21, temperature_corrected
+speed, 2005-01-20T07:13:21, 2005-01-20T07:58:02, 46, none
+gps_gap, 2005-01-20T10:07:30, 2005-01-20T10:23:41, 17, position_filled
+temperature_constant, 2005-01-20T10:07:30, 2005-01-20T14:00:00, 233, none
+gps_gap, 2005-01-20T11:12:35, 2005-01-20T11:12:35, 1, position_filled
+voltage_constant, 2005-01-20T11:15:34, 2005-01-20T12:22:54, 68, none
+gps_gap, 2005-01-20T11:36:45, 2005-01-20T11:36:45, 1, position_filled
+gps_gap, 2005-01-20T12:09:46, 2005-01-20T12:15:48, 7, position_filled
+gps_gap, 2005-01-20T13:54:16, 2005-01-20T13:54:16, 1, position_filled
+gps_gap, 2005-01-20T13:56:17, 2005-01-20T14:00:00, 5, none

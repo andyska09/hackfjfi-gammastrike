@@ -1,54 +1,163 @@
-import argparse
-from pathlib import Path
+import math
+import statistics
+from datetime import datetime
+from itertools import groupby
+from typing import NamedTuple
 
-from hawk.table import HEADER
-
-LATITUDE, LONGITUDE, ALTITUDE = 1, 2, 3
-
-
-def has_fix(row):
-    return row[LATITUDE] != "nan"
-
-
-def is_zero_fix(row):
-    return has_fix(row) and float(row[LATITUDE]) == 0 and float(row[LONGITUDE]) == 0 and float(row[ALTITUDE]) == 0
+VOLTAGE_BAND = 2
+TEMPERATURE_BAND = 2
+CONSTANT_ROWS = 60
+SPEED_LIMIT_KMH = 1200
+EARTH_RADIUS_KM = 6371.0
+EVENT_QUALITY_FACTOR = 2
+DOSE_CHANGE_PER_PEAK_SHIFT = 0.15
 
 
-def fixes_before_the_fold(rows):
-    fixes = [index for index, row in enumerate(rows) if has_fix(row)]
-    if not fixes:
+class Section(NamedTuple):
+    fault: str
+    first: datetime
+    last: datetime
+    rows: int
+    correction: str
+
+
+def has_fix(record):
+    return not math.isnan(record.latitude)
+
+
+def runs(flags):
+    groups = groupby(range(len(flags)), key=lambda index: flags[index])
+    return [list(indices) for flag, indices in groups if flag]
+
+
+def section(records, fault, indices, correction):
+    return Section(fault, records[indices[0]].time, records[indices[-1]].time, len(indices), correction)
+
+
+def mark(records, indices, correction):
+    for index in indices:
+        records[index].corrections.append(correction)
+
+
+def remove_zero_fixes(records):
+    found = runs([record.latitude == 0 and record.longitude == 0 and record.altitude == 0 for record in records])
+    for indices in found:
+        for index in indices:
+            records[index].latitude = records[index].longitude = records[index].altitude = math.nan
+        mark(records, indices, "zero_fix_removed")
+    return [section(records, "zero_fix", indices, "zero_fix_removed") for indices in found]
+
+
+def flip_west_longitudes(records):
+    fixes = [index for index, record in enumerate(records) if has_fix(record)]
+    longitudes = [records[index].longitude for index in fixes]
+    if not fixes or max(longitudes) > 0:
         return []
-    longitudes = [float(rows[index][LONGITUDE]) for index in fixes]
     fold = longitudes.index(max(longitudes))
-    if max(longitudes) > 0 or fold in (0, len(fixes) - 1):
+    if fold in (0, len(fixes) - 1):
         return []
-    return fixes[: fold + 1]
+    flipped = fixes[: fold + 1]
+    for index in flipped:
+        records[index].longitude = -records[index].longitude
+    mark(records, flipped, "longitude_flipped")
+    return [section(records, "west_flag", flipped, "longitude_flipped")]
 
 
-def correct(lines):
-    rows = [line.split(", ") for line in lines if not line.startswith("#")]
-    corrections = ["none"] * len(rows)
-    for index, row in enumerate(rows):
-        if is_zero_fix(row):
-            row[LATITUDE : ALTITUDE + 1] = ["nan"] * 3
-            corrections[index] = "zero_fix_removed"
-    for index in fixes_before_the_fold(rows):
-        rows[index][LONGITUDE] = rows[index][LONGITUDE].removeprefix("-")
-        corrections[index] = "longitude_flipped"
-    return [HEADER + ", correction"] + [", ".join(row + [name]) for row, name in zip(rows, corrections)]
+def direction(record):
+    latitude, longitude = math.radians(record.latitude), math.radians(record.longitude)
+    return (math.cos(latitude) * math.cos(longitude), math.cos(latitude) * math.sin(longitude), math.sin(latitude))
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Correct the GPS fixes of a .dat file.")
-    parser.add_argument("dat", type=Path, help="the .dat file, for example results/1_conversion/task1.dat")
-    parser.add_argument(
-        "out", type=Path, help="the corrected .dat file, for example results/3_corrections/task1_corrected.dat"
-    )
-    args = parser.parse_args()
-    lines = args.dat.read_text(encoding="utf-8").splitlines()
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text("\n".join(correct(lines)) + "\n", encoding="utf-8")
+def angle_between(start, end):
+    return math.acos(min(1.0, sum(a * b for a, b in zip(start, end))))
 
 
-if __name__ == "__main__":
-    main()
+def fill(record, before, after):
+    share = (record.time - before.time) / (after.time - before.time)
+    start, end = direction(before), direction(after)
+    angle = angle_between(start, end)
+    near, far = (math.sin((1 - share) * angle), math.sin(share * angle)) if angle else (1 - share, share)
+    x, y, z = (near * a + far * b for a, b in zip(start, end))
+    record.latitude = math.degrees(math.atan2(z, math.hypot(x, y)))
+    record.longitude = math.degrees(math.atan2(y, x))
+    record.altitude = before.altitude + share * (after.altitude - before.altitude)
+
+
+def fill_gaps(records):
+    sections = []
+    for indices in runs([not has_fix(record) for record in records]):
+        before, after = indices[0] - 1, indices[-1] + 1
+        if before < 0 or after == len(records):
+            sections.append(section(records, "gps_gap", indices, "none"))
+            continue
+        for index in indices:
+            fill(records[index], records[before], records[after])
+        mark(records, indices, "position_filled")
+        sections.append(section(records, "gps_gap", indices, "position_filled"))
+    return sections
+
+
+def speed_kmh(before, after):
+    hours = (after.time - before.time).total_seconds() / 3600
+    return EARTH_RADIUS_KM * angle_between(direction(before), direction(after)) / hours
+
+
+def fast_steps(records):
+    steps = zip(records, records[1:])
+    too_fast = [has_fix(a) and has_fix(b) and speed_kmh(a, b) > SPEED_LIMIT_KMH for a, b in steps]
+    return [section(records, "speed", indices, "none") for indices in runs([False] + too_fast)]
+
+
+def dose_events(records):
+    in_event = [record.dose_equivalent_rate > EVENT_QUALITY_FACTOR * record.dose_rate for record in records]
+    return [section(records, "dose_event", indices, "none") for indices in runs(in_event)]
+
+
+def constant_readings(records, quantity, fault):
+    groups = groupby(range(len(records)), key=lambda index: getattr(records[index], quantity))
+    same = [list(indices) for _, indices in groups]
+    return [section(records, fault, indices, "none") for indices in same if len(indices) > CONSTANT_ROWS]
+
+
+def peak_shift(deviation, band, shift_per_unit):
+    return shift_per_unit * deviation if abs(deviation) > band else 0.0
+
+
+def above_gamma_cutoff_rescaled(rate, gamma_rate, scale):
+    return gamma_rate + (rate - gamma_rate) / scale
+
+
+def correct_dose(records, setpoint, voltage_shift, temperature_shift):
+    normal = statistics.median(record.temperature for record in records)
+    by_voltage = [
+        peak_shift(abs(record.high_voltage) - abs(setpoint), VOLTAGE_BAND, voltage_shift) for record in records
+    ]
+    by_temperature = [
+        peak_shift(record.temperature - normal, TEMPERATURE_BAND, temperature_shift) for record in records
+    ]
+    for record, voltage, temperature in zip(records, by_voltage, by_temperature):
+        if not voltage and not temperature:
+            continue
+        scale = 1 + DOSE_CHANGE_PER_PEAK_SHIFT * (voltage + temperature)
+        record.dose_rate = above_gamma_cutoff_rescaled(record.dose_rate, record.gamma_dose_rate, scale)
+        record.dose_equivalent_rate = above_gamma_cutoff_rescaled(
+            record.dose_equivalent_rate, record.gamma_dose_rate, scale
+        )
+    sections = []
+    for fault, shifts in (("voltage", by_voltage), ("temperature", by_temperature)):
+        for indices in runs([shift != 0 for shift in shifts]):
+            mark(records, indices, f"{fault}_corrected")
+            sections.append(section(records, fault, indices, f"{fault}_corrected"))
+    return sections
+
+
+def correct(records, setpoint, voltage_shift, temperature_shift):
+    sections = remove_zero_fixes(records)
+    sections += flip_west_longitudes(records)
+    sections += fill_gaps(records)
+    sections += fast_steps(records)
+    sections += dose_events(records)
+    sections += constant_readings(records, "temperature", "temperature_constant")
+    sections += constant_readings(records, "high_voltage", "voltage_constant")
+    sections += correct_dose(records, setpoint, voltage_shift, temperature_shift)
+    return sorted(sections, key=lambda found: found.first)

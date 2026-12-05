@@ -15,6 +15,8 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import LogLocator
 from scipy.stats import spearmanr
 
+from hawk.corrections import EARTH_RADIUS_KM, EVENT_QUALITY_FACTOR
+
 INK, QUIET_INK, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 OCEAN, LAND, COAST = "#f9f9f9", "#e7e7e7", "#9c9c9c"
 DOSE_COLOR, DOSE_EQUIVALENT_COLOR, EVENT_COLOR = "#257de0", "#f47230", "#00b894"
@@ -25,10 +27,9 @@ GLOBE_OCEAN, GLOBE_LAND, GLOBE_COAST = "#1e2124", "#34363a", "#6b6f75"
 ROUTE_RAMP = ["#c66000", "#d97f3b", "#eb9e69", "#fdbd93", "#ffdcbc"]
 ROUTE_COLORSCALE = [[step / (len(ROUTE_RAMP) - 1), color] for step, color in enumerate(ROUTE_RAMP)]
 
-EARTH_RADIUS_KM = 6371.0
-ALTITUDE_STRETCH = 10
+ALTITUDE_STRETCH = 100
 CAMERA_DISTANCE = 1.3
-EVENT_QUALITY_FACTOR = 2
+MAP_MARGIN = 5
 
 HOVER = (
     "<b>%{customdata[3]:.3f} µGy/h</b> dose rate<br>"
@@ -97,8 +98,8 @@ def cartesian(latitude, longitude, radius):
     )
 
 
-def middle(flight):
-    x, y, z = np.nanmean(cartesian(flight.latitude, flight.longitude, 1.0), axis=1)
+def middle(latitude, longitude):
+    x, y, z = np.nanmean(cartesian(latitude, longitude, 1.0), axis=1)
     return np.degrees(np.arctan2(z, np.hypot(x, y))), np.degrees(np.arctan2(y, x))
 
 
@@ -111,17 +112,15 @@ def clock(time):
     return f"{time.item():%H:%M} UTC"
 
 
-def plot_map(flight, name, path):
-    latitude, longitude = middle(flight)
-    projection = ccrs.Orthographic(longitude, latitude)
-    figure = Figure(figsize=(7, 7.8), layout="constrained")
-    axes = figure.add_subplot(projection=projection)
+def base_map(figure, place, longitudes, latitudes, margin):
+    latitude, longitude = middle(latitudes, longitudes)
+    axes = figure.add_subplot(place, projection=ccrs.Orthographic(longitude, latitude))
     axes.set_extent(
         [
-            np.nanmin(flight.longitude) - 5,
-            np.nanmax(flight.longitude) + 5,
-            np.nanmin(flight.latitude) - 5,
-            np.nanmax(flight.latitude) + 5,
+            np.nanmin(longitudes) - margin,
+            np.nanmax(longitudes) + margin,
+            np.nanmin(latitudes) - margin,
+            np.nanmax(latitudes) + margin,
         ],
         crs=ccrs.PlateCarree(),
     )
@@ -129,6 +128,12 @@ def plot_map(flight, name, path):
     axes.add_feature(cfeature.LAND.with_scale("110m"), facecolor=LAND)
     axes.coastlines("110m", color=COAST, linewidth=0.4)
     axes.gridlines(color=GRID, linewidth=0.5)
+    return axes
+
+
+def plot_map(flight, name, path):
+    figure = Figure(figsize=(7, 7.8), layout="constrained")
+    axes = base_map(figure, 111, flight.longitude, flight.latitude, MAP_MARGIN)
     points = axes.scatter(
         flight.longitude,
         flight.latitude,
@@ -140,7 +145,7 @@ def plot_map(flight, name, path):
         zorder=3,
     )
     for index in first_and_last_fix(flight):
-        x, y = projection.transform_point(flight.longitude[index], flight.latitude[index], ccrs.PlateCarree())
+        x, y = axes.projection.transform_point(flight.longitude[index], flight.latitude[index], ccrs.PlateCarree())
         axes.annotate(clock(flight.time[index]), (x, y), xytext=(6, -4), textcoords="offset points", va="top")
     colorbar = figure.colorbar(points, ax=axes, orientation="horizontal", shrink=0.6, label="dose rate [µGy/h]")
     colorbar.ax.xaxis.set_major_formatter("{x:g}")
@@ -334,7 +339,7 @@ def plot_globe(flight, name, path):
     log_dose_rate = np.log10(flight.dose_rate)
     shades = {"colorscale": ROUTE_COLORSCALE, "cmin": log_dose_rate.min(), "cmax": log_dose_rate.max()}
     air = cartesian(flight.latitude, flight.longitude, EARTH_RADIUS_KM + ALTITUDE_STRETCH * flight.altitude / 1000)
-    latitude, longitude = middle(flight)
+    latitude, longitude = middle(flight.latitude, flight.longitude)
     eye = dict(zip("xyz", cartesian(latitude, longitude, CAMERA_DISTANCE)))
     light = dict(zip("xyz", cartesian(latitude, longitude, 1e5)))
     figure = go.Figure([earth(light), coastlines(), curtain(flight, air, shades), route(flight, air, shades)])

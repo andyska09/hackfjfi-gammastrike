@@ -1,19 +1,66 @@
 import argparse
 import math
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-HEADER = "# time [UTC], latitude [deg], longitude [deg], altitude [m], dose_rate [uGy/h], dose_equivalent_rate [uSv/h]"
+from hawk.corrections import correct
+from hawk.spectra import peak_shift_per_unit
+
+ASSIGNMENT = Path(__file__).resolve().parents[1] / "assignments" / "2"
 HOURS_PER_ROW = 1 / 60
 
 TIME, DATE = 0, 1
-LATITUDE, NORTH_SOUTH, LONGITUDE, EAST_WEST, ALTITUDE = 13, 14, 15, 16, 17
-DOSE, DOSE_UNIT = 24, 25
-DOSE_EQUIVALENT, DOSE_EQUIVALENT_UNIT = 28, 29
+HIGH_VOLTAGE, HIGH_VOLTAGE_UNIT, HV_CURRENT, HV_CURRENT_UNIT, TEMPERATURE, TEMPERATURE_UNIT, GPS_STATUS = range(3, 10)
+LATITUDE, NORTH_SOUTH, LONGITUDE, EAST_WEST, ALTITUDE, ALTITUDE_UNIT = range(13, 19)
+TOTAL_COUNTS, GAMMA_COUNTS = 20, 21
+DOSE, DOSE_UNIT, GAMMA_DOSE, GAMMA_DOSE_UNIT = range(24, 28)
+DOSE_EQUIVALENT, DOSE_EQUIVALENT_UNIT, QUALITY_FACTOR, DEAD_TIME_CORRECTION = range(28, 32)
 
 SIGN = {"N": 1, "S": -1, "E": 1, "W": -1}
+VOLT, MICROAMPERE, CELSIUS, METRE = {"V": 1.0}, {"uA": 1.0}, {"C": 1.0}, {"m": 1.0}
 MICROGRAY = {"nGy": 1e-3, "µGy": 1.0}
 MICROSIEVERT = {"nSv": 1e-3, "µSv": 1.0}
+
+COLUMNS = (
+    ("time [UTC]", "time", "%Y-%m-%dT%H:%M:%S"),
+    ("latitude [deg]", "latitude", "z.6f"),
+    ("longitude [deg]", "longitude", "z.6f"),
+    ("altitude [m]", "altitude", ".0f"),
+    ("dose_rate [uGy/h]", "dose_rate", ".5f"),
+    ("dose_equivalent_rate [uSv/h]", "dose_equivalent_rate", ".5f"),
+    ("high_voltage [V]", "high_voltage", ".0f"),
+    ("hv_current [uA]", "hv_current", ".1f"),
+    ("temperature [C]", "temperature", ".0f"),
+    ("gps_status", "gps_status", ""),
+    ("total_counts [cpm]", "total_counts", ".0f"),
+    ("gamma_counts [cpm]", "gamma_counts", ".0f"),
+    ("gamma_dose_rate [uGy/h]", "gamma_dose_rate", ".5f"),
+    ("quality_factor", "quality_factor", ".2f"),
+    ("dead_time_correction", "dead_time_correction", ".5f"),
+)
+SIMPLE_COLUMNS = COLUMNS[:6]
+SECTIONS_HEADER = "# fault, first [UTC], last [UTC], rows, correction"
+
+
+@dataclass
+class Record:
+    time: datetime
+    latitude: float
+    longitude: float
+    altitude: float
+    dose_rate: float
+    dose_equivalent_rate: float
+    high_voltage: float
+    hv_current: float
+    temperature: float
+    gps_status: str
+    total_counts: float
+    gamma_counts: float
+    gamma_dose_rate: float
+    quality_factor: float
+    dead_time_correction: float
+    corrections: list = field(default_factory=list)
 
 
 def data_rows(path):
@@ -21,35 +68,98 @@ def data_rows(path):
     return [line.split(",") for line in lines if line[:1].isdigit()]
 
 
-def coordinate(value, hemisphere):
-    return float(value) * SIGN[hemisphere] if value else math.nan
+def high_voltage_setpoint(path):
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if "HvSetPoint" in line:
+            return float(line.split()[-1])
+    raise ValueError(f"{path} names no HvSetPoint")
 
 
-def dat_line(row):
-    time = datetime.strptime(f"{row[DATE]} {row[TIME]}", "%d%b%y %H:%M:%S")
-    latitude = coordinate(row[LATITUDE], row[NORTH_SOUTH])
-    longitude = coordinate(row[LONGITUDE], row[EAST_WEST])
-    altitude = float(row[ALTITUDE]) if row[ALTITUDE] else math.nan
-    dose_rate = float(row[DOSE]) * MICROGRAY[row[DOSE_UNIT]] / HOURS_PER_ROW
-    dose_equivalent_rate = float(row[DOSE_EQUIVALENT]) * MICROSIEVERT[row[DOSE_EQUIVALENT_UNIT]] / HOURS_PER_ROW
-    return (
-        f"{time.isoformat()}, {latitude:z.6f}, {longitude:z.6f}, {altitude:.0f}, "
-        f"{dose_rate:.5f}, {dose_equivalent_rate:.5f}"
+def in_unit(row, value, unit, factors):
+    if row[unit] not in factors:
+        raise ValueError(f"data row {row[TIME]}: the unit {row[unit]!r} is not one of {list(factors)}")
+    return float(row[value]) * factors[row[unit]]
+
+
+def record(row):
+    has_fix = bool(row[LATITUDE])
+    return Record(
+        time=datetime.strptime(f"{row[DATE]} {row[TIME]}", "%d%b%y %H:%M:%S"),
+        latitude=float(row[LATITUDE]) * SIGN[row[NORTH_SOUTH]] if has_fix else math.nan,
+        longitude=float(row[LONGITUDE]) * SIGN[row[EAST_WEST]] if has_fix else math.nan,
+        altitude=in_unit(row, ALTITUDE, ALTITUDE_UNIT, METRE) if has_fix else math.nan,
+        dose_rate=in_unit(row, DOSE, DOSE_UNIT, MICROGRAY) / HOURS_PER_ROW,
+        dose_equivalent_rate=in_unit(row, DOSE_EQUIVALENT, DOSE_EQUIVALENT_UNIT, MICROSIEVERT) / HOURS_PER_ROW,
+        high_voltage=in_unit(row, HIGH_VOLTAGE, HIGH_VOLTAGE_UNIT, VOLT),
+        hv_current=in_unit(row, HV_CURRENT, HV_CURRENT_UNIT, MICROAMPERE),
+        temperature=in_unit(row, TEMPERATURE, TEMPERATURE_UNIT, CELSIUS),
+        gps_status=row[GPS_STATUS],
+        total_counts=float(row[TOTAL_COUNTS]),
+        gamma_counts=float(row[GAMMA_COUNTS]),
+        gamma_dose_rate=in_unit(row, GAMMA_DOSE, GAMMA_DOSE_UNIT, MICROGRAY) / HOURS_PER_ROW,
+        quality_factor=float(row[QUALITY_FACTOR]),
+        dead_time_correction=float(row[DEAD_TIME_CORRECTION]),
     )
 
 
-def convert(table, dat):
-    lines = [HEADER] + [dat_line(row) for row in data_rows(table)]
-    Path(dat).parent.mkdir(parents=True, exist_ok=True)
-    Path(dat).write_text("\n".join(lines) + "\n", encoding="utf-8")
+def header(columns, corrected):
+    return "# " + ", ".join([name for name, _, _ in columns] + ["correction"] * corrected)
+
+
+def dat_line(row, columns=SIMPLE_COLUMNS, corrected=False):
+    values = [format(getattr(row, attribute), spec) for _, attribute, spec in columns]
+    return ", ".join(values + ["+".join(row.corrections) or "none"] * corrected)
+
+
+def section_line(section):
+    first, last = section.first.isoformat(), section.last.isoformat()
+    return f"{section.fault}, {first}, {last}, {section.rows}, {section.correction}"
+
+
+def write(path, lines):
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def convert(table, dat, full=False, peak_shifts=None):
+    records = [record(row) for row in data_rows(table)]
+    columns = COLUMNS if full else SIMPLE_COLUMNS
+    corrected = peak_shifts is not None
+    if corrected:
+        sections = correct(records, high_voltage_setpoint(table), *peak_shifts)
+        sections_path = Path(dat).with_name(f"{Path(dat).stem}_sections.dat")
+        write(sections_path, [SECTIONS_HEADER] + [section_line(section) for section in sections])
+    write(dat, [header(columns, corrected)] + [dat_line(row, columns, corrected) for row in records])
 
 
 def main():
     parser = argparse.ArgumentParser(description="Convert a text table of HWK2DAT.EXE into a .dat file.")
     parser.add_argument("table", type=Path, help="the text table, for example assignments/2/task1")
-    parser.add_argument("dat", type=Path, help="the .dat file to write, for example results/1_conversion/task1.dat")
+    parser.add_argument(
+        "dat", type=Path, help="the .dat file to write, for example results/1_conversion/task1_simple.dat"
+    )
+    parser.add_argument("--full", action="store_true", help="add the other values of the detector as extra columns")
+    parser.add_argument(
+        "--correct",
+        action="store_true",
+        help="correct the faults, name the corrections of each data row in a last column, and list the sections",
+    )
+    parser.add_argument(
+        "--voltage-spectra",
+        type=Path,
+        default=ASSIGNMENT / "spectra_voltage_dependence.dat",
+        help="the spectra of the alpha source at different high voltages, for --correct",
+    )
+    parser.add_argument(
+        "--temperature-spectra",
+        type=Path,
+        default=ASSIGNMENT / "spectra_tem_dependence.dat",
+        help="the spectra of the alpha source at different temperatures, for --correct",
+    )
     args = parser.parse_args()
-    convert(args.table, args.dat)
+    spectra = (args.voltage_spectra, args.temperature_spectra)
+    peak_shifts = [peak_shift_per_unit(path) for path in spectra] if args.correct else None
+    convert(args.table, args.dat, args.full, peak_shifts)
 
 
 if __name__ == "__main__":

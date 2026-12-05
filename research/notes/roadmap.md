@@ -1,8 +1,9 @@
 # Roadmap: Task 2, Aviation Microdosimetry
 
-`S1` to `S5` are the sub-tasks of [ASSIGNMENT.md](../../assignments/2/ASSIGNMENT.md), in the
-order we do them. S3 comes after S4 and S5, so that it starts with full knowledge of the
-real data. The first probes of the data are in [task_choice.md](literature/task_choice.md).
+`S1` to `S5` are the sub-tasks of [ASSIGNMENT.md](../../assignments/2/ASSIGNMENT.md). The
+table of steps gives the order we do them. S3 comes before S4 and S5: `task1` is synthetic,
+so the binary files say nothing about its faults. The first probes of the data are in
+[task_choice.md](literature/task_choice.md).
 
 ## Rules
 
@@ -17,9 +18,9 @@ real data. The first probes of the data are in [task_choice.md](literature/task_
 |:--|:--|
 | S1: `task1` → `.dat` | in every row, H / D equals the Q that the detector wrote |
 | S2: the map, the dose rate and the dose equivalent rate over time (first draft done) | the dose rate follows the altitude |
+| S3: faults in `task1` and their corrections | real GPS fixes that we hide and fill again, the straight line through the positions of the alpha peak, and a fault that we plant into clean rows of `task1` |
 | S4: `E1906211.222` through the DOS programs | the alpha peak sits at 129 keV/µm |
 | S5: our own decoder for the binary files | the S4 outputs, value for value |
-| S3: faults in `task1` and their corrections | the speed and the climb rate of an airliner, and faults that we plant into clean S5 data |
 
 ## S2: plots
 
@@ -55,22 +56,29 @@ real data. The first probes of the data are in [task_choice.md](literature/task_
 
 ## S3: faults
 
-**Status:** started early. `hawk/corrections.py` corrects the zero fix and the `W` flag.
+**Status:** built. `hawk/table.py --correct` runs the corrections of `hawk/corrections.py`, and
+`hawk/spectra.py` measures the shift of the alpha peak. The method is in
+[solution.md](solution.md).
 
-Each fault gets a test that finds it, a physical reason, a correction (automatic where
-possible), and a flag in the output.
+| lead | outcome |
+|:--|:--|
+| `W` flag east of Greenwich | corrected: the longitude of 35 fixes is flipped |
+| fix at `0,0,0` | corrected: the fix is removed |
+| rows without a fix | 46 rows in 8 gaps. The 29 rows between two fixes are filled along the great circle. The rows at the start and at the end stay empty |
+| altitude jumps | no fault: the step of 554 m at 10:24:40 is the first fix after a gap of 17 rows |
+| HV drop | corrected: 52 rows at −729 to −732 V and the first row at −760 V, against the setpoint of −735 V. The alpha peak moves 0.100 keV/µm per V |
+| temperature | corrected: 21 rows from 7:03 to 7:23. The alpha peak moves −0.030 keV/µm per °C. The 233 rows of exactly 23 °C from 10:07:30 are in the list of sections, without a correction |
+| the dose event | kept. It fits GLE 69 in date, time and place. But Q of 22 and the flat gamma counts fit the alpha source better. The README must give both views |
+| speed of the route | in the list of sections, without a correction: 46 rows from 7:13 to 7:58 move faster than 1200 km/h (about 2400 km/h). After 8:00 the route moves at about 310 km/h, and no test finds that |
+| stuck voltage | in the list of sections, without a correction: 68 rows of exactly −735 V from 11:15:34 |
+| dead time | no fault: the correction is 1.003 in two windows (9:24 to 10:08 and 11:29 to 11:50), and the dose there follows the altitude |
 
-These are leads, not yet faults. We checked each sign in the data again on 4 Dec.
+Open:
 
-| lead | sign in the data | first idea for the fix |
-|:--|:--|:--|
-| `W` flag east of Greenwich | all 614 fixes say `W`. The longitude moves toward 0° and then turns back | flip the sign before the route crosses 0° |
-| fix at `0,0,0` | one row, 3:12:19, far from the fixes around it | drop it and fill the gap |
-| rows without a fix | 46 rows with empty position fields | fill along the great circle, and flag the rows |
-| altitude jumps | the largest step between two real fixes is 554 m, at 10:24:40 in the descent. The probe said 840 m | none: a weak lead |
-| HV drop | 51 rows at −729 to −731 V from 6:54 to 7:44. The setpoint is −735 V. In `spectra_voltage_dependence.dat` the alpha peak moves 1.5 keV/µm per 10 V near 730 V, and sits at 129.0 keV/µm at 760 V | the 15 % per keV/µm rule of the task text |
-| temperature | 29–33 °C from 7:04 to 7:17, then 20 °C from 7:18 to 7:23, else 22–24 °C. The last 233 rows all read 23 °C | estimate the shift from `spectra_tem_dependence.dat` |
-| the dose event | from 6:42 the dose per row rises from about 2.7 to 87.6 nGy, and Q to 22. The gamma counts stay flat. GLE 69 began at about 06:48 UTC. The HV drop and the temperature spike fall inside the event | a burst from the Sun, or the alpha source? |
+- Where we can test it, the dose in `task1` does not react to the voltage or to the
+  temperature: the gamma dose stays flat, and the first row at −760 V reads like the rows
+  after it. The dose correction rests on the 15 % rule of the task text. The README must say
+  so.
 
 ## Extras
 

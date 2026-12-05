@@ -2,12 +2,13 @@
 
 Our tools read, check, correct and plot the data of the Hawk TEPC, a detector that measures
 cosmic radiation on board aircraft. Each result is checked against the values that the
-detector wrote, against the manufacturer's programs, or against a physical limit.
+detector wrote, against the manufacturer's programs, against a physical limit, or against
+data that we hide or change on purpose.
 
 ## Text table to time series
 
 The input is a text table of the manufacturer's program. The output has one line per data
-row, with six columns:
+row. The short form has six columns:
 
 | column | unit | value |
 |:--|:--|:--|
@@ -18,31 +19,140 @@ row, with six columns:
 | dose rate $\dot D$ | µGy/h | $\dot D = D / t$ |
 | dose equivalent rate $\dot H$ | µSv/h | $\dot H = H / t$ |
 
+The full form has nine more columns:
+
+| column | unit | value |
+|:--|:--|:--|
+| high voltage $U$ | V | the high voltage of the data row |
+| HV current | µA | the current of the high voltage supply |
+| temperature $T$ | °C | the temperature inside the detector |
+| GPS status | | the state of the GPS, as the detector wrote it |
+| total counts | 1/min | the events of the data row |
+| gamma counts | 1/min | the events below the gamma cutoff |
+| gamma dose rate $\dot D_\gamma$ | µGy/h | $\dot D_\gamma = D_\gamma / t$ |
+| quality factor | | the mean quality factor that the detector wrote |
+| dead time correction | | the factor for the dead time that the detector wrote |
+
 | symbol | meaning | value |
 |:--|:--|:--|
 | $D$ | the dose of the data row, in the unit of that row: nGy or µGy | |
+| $D_\gamma$ | the gamma dose of the data row, in the unit of that row: nGy or µGy | |
 | $H$ | the dose equivalent of the data row, in the unit of that row: nSv or µSv | |
 | $t$ | the time that one data row covers | 1 min |
 
 - A data row without a GPS fix gets missing values for latitude, longitude and altitude.
 - Each output number keeps every digit of the text table.
+- The conversion stops at a data row that has a unit other than V, µA, °C, m and the units
+  of the table above.
 - Check: in every data row, $\dot H / \dot D$ equals the quality factor $Q$ that the detector
   wrote, within the rounding of the printed numbers.
 
-## Corrections of the GPS fixes
+## Shift of the alpha peak
 
-The input is a time series of the section above. The output is the same time series with a
-seventh column, which names the correction of each data row: none, zero fix removed, or
-longitude flipped.
+The input is a set of spectra of the alpha source. Each spectrum belongs to one high voltage,
+or each spectrum belongs to one temperature. The output is the shift of the alpha peak: per
+volt $g_U$, or per degree $g_T$.
 
-| correction | sign in the data | change |
+1. The peak channel of a spectrum is the channel with the most counts above $y_p$.
+2. A bell curve is fitted to the counts $n$ of the peak channel and of $m$ channels on each
+   side of it. Its centre $c$ is the position of the alpha peak.
+3. A straight line is fitted to the positions over the high voltages, or over the
+   temperatures. Its slope is the shift of the alpha peak.
+
+$$
+n(y) = a \exp\left(-\frac{(y - c)^2}{2 w^2}\right)
+$$
+
+| symbol | meaning | value | source |
+|:--|:--|:--|:--|
+| $y_p$ | the lineal energy above which the peak channel lies | 60 keV/µm | ours |
+| $m$ | the channels on each side of the peak channel | 20 | ours |
+| $a$, $w$ | the height and the width of the bell curve | | |
+
+- Check: every position of the voltage spectra lies within 0.02 keV/µm of the straight line.
+- Check: at 760 V the alpha peak lies within 0.05 keV/µm of 129 keV/µm, the position that
+  the task text gives.
+- Check: $g_U$ = 0.100 keV/µm per V and $g_T$ = −0.030 keV/µm per °C, each to 0.001.
+
+## Corrections
+
+The input is the data rows of a text table, the high voltage setpoint in the header of that
+table, and the two shifts of the alpha peak. The output has two parts:
+
+- the time series of the first section, with one more column that names the corrections of
+  each data row;
+- a list of sections. It gives the kind, the first time, the last time, the number of data
+  rows and the correction of each section, in the order of the first time.
+
+| section | sign in the data | correction |
 |:--|:--|:--|
-| zero fix removed | a GPS fix at latitude 0°, longitude 0° and altitude 0 m | the data row loses its GPS fix |
-| longitude flipped | no GPS fix has an east longitude, and the fold is neither the first nor the last GPS fix | each GPS fix up to and including the fold gets the opposite sign of its longitude |
+| zero fix | a GPS fix at latitude 0°, longitude 0° and altitude 0 m | zero fix removed: the data row loses its GPS fix |
+| west flag | no GPS fix has an east longitude, and the fold is neither the first nor the last GPS fix | longitude flipped: each GPS fix up to and including the fold gets the opposite sign of its longitude |
+| GPS gap | data rows in a row without a GPS fix | position filled, if a GPS fix stands before the gap and a GPS fix stands after it |
+| speed | $v > v_a$ | none |
+| dose event | $\dot H / \dot D > \bar Q_e$ | none |
+| constant temperature | more than $n_c$ data rows in a row with the same temperature | none |
+| constant voltage | more than $n_c$ data rows in a row with the same high voltage | none |
+| voltage | $\lvert \Delta U \rvert > b_U$ | voltage corrected |
+| temperature | $\lvert \Delta T \rvert > b_T$ | temperature corrected |
 
+A filled position lies on the great circle between the GPS fix before the gap and the GPS fix
+after it. Its altitude lies on the straight line between their altitudes.
+
+$$
+f = \frac{t - t_0}{t_1 - t_0}, \qquad
+\mathbf{p} = \frac{\sin((1 - f)\,\theta)\,\mathbf{p}_0 + \sin(f\,\theta)\,\mathbf{p}_1}{\sin\theta}, \qquad
+h = h_0 + f\,(h_1 - h_0)
+$$
+
+The speed $v$ of a data row is the length of the great circle from the position of the data
+row before it, divided by the time between the two data rows:
+
+$$
+v = \frac{R\,\theta_v}{\Delta t}
+$$
+
+The voltage correction and the temperature correction change the part of the dose rate and
+of the dose equivalent rate above the gamma cutoff:
+
+$$
+\Delta y = g_U\,\Delta U + g_T\,\Delta T
+$$
+
+$$
+\dot D' = \dot D_\gamma + \frac{\dot D - \dot D_\gamma}{1 + k\,\Delta y}, \qquad
+\dot H' = \dot D_\gamma + \frac{\dot H - \dot D_\gamma}{1 + k\,\Delta y}
+$$
+
+| symbol | meaning | value | source |
+|:--|:--|:--|:--|
+| $\bar Q_e$ | the mean quality factor above which a data row belongs to the dose event | 2 | ours |
+| $v_a$ | the highest speed of an airliner over the ground | 1200 km/h | ours |
+| $R$ | the radius of the Earth | 6371 km | |
+| $\theta_v$ | the angle between the unit vectors of the two positions | | |
+| $\Delta t$ | the time between the two data rows | | |
+| $n_c$ | the longest run of one temperature, or of one high voltage, without a fault | 60 data rows | ours |
+| $\Delta U$ | $\lvert U \rvert - \lvert U_s \rvert$, with the high voltage setpoint $U_s$. It counts as 0 in a data row without a voltage section | | |
+| $\Delta T$ | the temperature minus the median temperature of all data rows. It counts as 0 in a data row without a temperature section | | |
+| $b_U$ | the largest $\lvert \Delta U \rvert$ without a fault | 2 V | ours |
+| $b_T$ | the largest $\lvert \Delta T \rvert$ without a fault | 2 °C | ours |
+| $k$ | the change of the dose per shift of the alpha peak | 0.15 per keV/µm | task text |
+| $t$, $t_0$, $t_1$ | the time of the data row, of the GPS fix before the gap and of the GPS fix after it | | |
+| $\mathbf{p}$, $\mathbf{p}_0$, $\mathbf{p}_1$ | the unit vectors from the centre of the Earth to the three positions | | |
+| $\theta$ | the angle between $\mathbf{p}_0$ and $\mathbf{p}_1$ | | |
+| $h$, $h_0$, $h_1$ | the three altitudes | | |
+| $\dot D'$, $\dot H'$ | the corrected dose rate and the corrected dose equivalent rate | | |
+
+- The order is: zero fixes, west flag, GPS gaps, speed, dose event, constant temperature,
+  constant voltage, voltage and temperature.
+- The column of corrections holds the corrections of the data row in that order, with a `+`
+  between them. A data row without a correction holds `none`.
 - The fold is the GPS fix with the largest longitude.
-- The zero fixes go first. The search for the fold comes after them.
-- Each output number keeps every digit of the input.
+- Check: 17 GPS fixes in a row are hidden on a straight part of the route and filled again.
+  Each filled position lies within 5 km of the hidden GPS fix.
+- Check: a voltage section is planted into nine data rows of the dose event, with the
+  formulas above. The list of sections names these nine data rows, and their dose rate
+  returns to its value.
 
 ## Time series to figures
 
@@ -57,15 +167,56 @@ columns. The output is three figures.
 
 | symbol | meaning | value | source |
 |:--|:--|:--|:--|
-| $R$ | the radius of the Earth | 6371 km | |
-| $s$ | the stretch of the altitude | 10 | ours |
+| $s$ | the stretch of the altitude | 100 | ours |
 | $h$ | the altitude of the GPS fix | | |
-| $\bar Q_e$ | the mean quality factor above which a data row belongs to the dose event | 2 | ours |
 
 - Each figure shows every data row as the time series gives it. A data row without a GPS fix
   leaves a gap in the route and in the altitude.
 - Every axis and every colour scale of a dose rate or a dose equivalent rate is logarithmic.
-- A data row belongs to the dose event when $\dot H / \dot D > \bar Q_e$.
+- A data row belongs to the dose event by the sign of the corrections:
+  $\dot H / \dot D > \bar Q_e$.
 - The land and the coastlines come from Natural Earth, at the scale 1:110 million.
 - Check: the dose rate follows the altitude. Over all data rows with a GPS fix outside the
   dose event, the rank correlation $\rho$ of the dose rate and the altitude is at least 0.9.
+
+## Uncorrected and corrected time series to a figure
+
+The input is the full time series before the corrections, the full time series after them,
+and the list of sections. The output is one figure.
+
+| panel | content |
+|:--|:--|
+| map | the uncorrected route and, on top of it, the corrected route, on an orthographic map. A mark shows each filled position. A dotted line lies on each speed section. The first and the last GPS fix of the corrected route carry their time. The key names each removed zero fix |
+| zoom | the GPS fixes with a flipped longitude, on a larger scale. The first of them carries its longitude before and after the correction |
+| rates | the dose rate and the dose equivalent rate over time, uncorrected and corrected, on one logarithmic axis |
+| change | the change of the dose rate, $(\dot D' / \dot D - 1) \cdot 100$, and the same change of the dose equivalent rate, in percent over time. The largest and the smallest change carry their value and their time |
+| detector | the high voltage and the temperature over time, each with the two edges of its normal range: the median $\pm b_U$, and the median $\pm b_T$ |
+
+- The map spans both routes without the zero fixes, and 5° more on each side. The zoom spans
+  its GPS fixes and 3° more on each side.
+- The rates, the change and the detector panel share one time axis.
+- A band marks a section in these three panels, from 30 s before its first time to 30 s after
+  its last time. The rates panel marks the dose event, the voltage, the temperature, the
+  constant temperature and the constant voltage sections. The change panel marks the voltage
+  and the temperature sections. The detector panel marks the voltage, the temperature, the
+  constant temperature and the constant voltage sections.
+- A high voltage more than $6\,b_U$ from its median, or a temperature more than $6\,b_T$ from
+  its median, lies off the scale. A mark at the edge of the detector panel gives its value
+  and its time.
+
+## Spectra to a figure
+
+The input is the set of spectra of the section on the shift of the alpha peak. The output is
+one interactive figure in the browser, with a slider over the high voltages or over the
+temperatures.
+
+| panel | content |
+|:--|:--|
+| low end | the counts per channel of the hi-gain MCA, from 0 to 5 keV/µm |
+| alpha peak | the counts per channel of the lo-gain MCA, from 60 to 200 keV/µm, with a line at 129 keV/µm and a line at the position of the alpha peak |
+
+- The slider selects one spectrum. Both panels show it, and the figure writes its high voltage
+  or temperature and the position of its alpha peak.
+- Both panels also show the reference spectrum at all times: the spectrum whose alpha peak
+  lies nearest to 129 keV/µm.
+- The title gives the shift of the alpha peak.
