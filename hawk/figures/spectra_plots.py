@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from hawk.analysis.spectra import peak_centres, peak_slope, read_spectra
-from hawk.figures.plots import AXIS, DOSE_COLOR, GRID, INK, QUIET_INK
+from hawk.figures.style import AXIS, GRID, INK, PAGE_READOUT_SIZE, QUIET_INK, RAW_COLOR, name_panel, write_page
 
 TARGET_PEAK = 129.0
 HI_GAIN_TOP = 25.5
@@ -60,23 +60,19 @@ def plot_spectra(spectra, name, path):
         rows=1,
         cols=2,
         horizontal_spacing=0.08,
-        subplot_titles=(
-            "Low end, hi-gain MCA",
-            "Alpha peak, lo-gain MCA",
-        ),
     )
     for panel, rows in panels:
-        trace = spectrum(spectra, reference, rows, AXIS, 3, f"reference: {labels[reference]}")
+        trace = spectrum(spectra, reference, rows, RAW_COLOR, 3, f"reference: {labels[reference]}")
         figure.add_trace(trace, row=1, col=panel)
     for column, centre in enumerate(centres):
         selected = {"visible": column == 0, "meta": column}
         for panel, rows in panels:
-            trace = spectrum(spectra, column, rows, DOSE_COLOR, 1.5, f"selected: {labels[column]}")
+            trace = spectrum(spectra, column, rows, INK, 1.5, f"selected: {labels[column]}")
             figure.add_trace(trace.update(selected), row=1, col=panel)
-        centre_line = vertical_line(centre, peak_top, DOSE_COLOR, "dash", "centre of the selected alpha peak")
+        centre_line = vertical_line(centre, peak_top, INK, "dash", "centre of the selected alpha peak")
         figure.add_trace(centre_line.update(selected), row=1, col=2)
     target = f"{TARGET_PEAK:g} keV/µm, from the task text"
-    figure.add_trace(vertical_line(TARGET_PEAK, peak_top, INK, "dot", target), row=1, col=2)
+    figure.add_trace(vertical_line(TARGET_PEAK, peak_top, QUIET_INK, "dot", target), row=1, col=2)
 
     steps = [
         {
@@ -84,22 +80,26 @@ def plot_spectra(spectra, name, path):
             "method": "update",
             "args": [
                 {"visible": [trace.meta is None or trace.meta == step for trace in figure.data]},
-                {"title.subtitle.text": readout},
+                {"annotations[0].text": readout},
             ],
         }
         for step, (label, readout) in enumerate(zip(labels, readouts))
     ]
+    figure.add_annotation(
+        text=readouts[0],
+        xref="paper",
+        yref="paper",
+        x=0.5,
+        y=1.1,
+        xanchor="center",
+        yanchor="bottom",
+        showarrow=False,
+        font={"size": PAGE_READOUT_SIZE, "color": INK},
+    )
+    name_panel(figure, "a", "Low end, hi-gain MCA", figure.layout.xaxis.domain[0], 1)
+    name_panel(figure, "b", "Alpha peak, lo-gain MCA", figure.layout.xaxis2.domain[0], 1)
     figure.update_layout(
-        template="plotly_white",
-        paper_bgcolor="white",
-        plot_bgcolor="white",
-        font={"family": "system-ui, -apple-system, Segoe UI, sans-serif", "color": INK},
-        title={
-            "text": f"{name}: the alpha peak moves {peak_slope(spectra):.3f} keV/µm per {spectra.unit}",
-            "subtitle": {"text": readouts[0], "font": {"color": DOSE_COLOR, "size": 15}},
-        },
-        legend={"x": 1.01, "xanchor": "left", "y": 1, "yanchor": "top", "font": {"color": QUIET_INK}},
-        margin={"l": 70, "r": 30, "t": 110, "b": 40},
+        margin={"t": 150},
         sliders=[
             {
                 "active": 0,
@@ -110,12 +110,12 @@ def plot_spectra(spectra, name, path):
                 "currentvalue": {
                     "prefix": f"{QUANTITY[spectra.unit]}: ",
                     "xanchor": "center",
-                    "font": {"size": 18, "color": INK},
+                    "font": {"size": PAGE_READOUT_SIZE, "color": INK},
                 },
                 "pad": {"t": 60},
-                "font": {"size": 14, "color": QUIET_INK},
+                "font": {"color": QUIET_INK},
                 "bgcolor": GRID,
-                "activebgcolor": DOSE_COLOR,
+                "activebgcolor": INK,
                 "bordercolor": AXIS,
                 "tickcolor": AXIS,
                 "ticklen": 6,
@@ -123,39 +123,19 @@ def plot_spectra(spectra, name, path):
             }
         ],
     )
-    figure.update_xaxes(
-        title_text="lineal energy y [keV/µm]",
-        title_font_color=QUIET_INK,
-        tickfont_color=QUIET_INK,
-        gridcolor=GRID,
-        linecolor=AXIS,
-        tickcolor=AXIS,
-        ticks="outside",
-        showline=True,
-        zeroline=False,
-    )
-    figure.update_yaxes(
-        title_font_color=QUIET_INK,
-        tickfont_color=QUIET_INK,
-        gridcolor=GRID,
-        linecolor=AXIS,
-        tickcolor=AXIS,
-        ticks="outside",
-        showline=True,
-        zeroline=False,
-    )
+    figure.update_xaxes(title_text="lineal energy y [keV/µm]")
     figure.update_xaxes(range=LOW_END_RANGE, row=1, col=1)
     figure.update_xaxes(range=PEAK_RANGE, row=1, col=2)
     figure.update_yaxes(
         range=[0, highest_count(spectra, LOW_END_RANGE)], title_text="counts per channel of 0.1 keV/µm", row=1, col=1
     )
     figure.update_yaxes(range=[0, peak_top], title_text="counts per channel of 1.5 keV/µm", row=1, col=2)
-    figure.write_html(
-        path,
-        include_plotlyjs=True,
-        default_height="100vh",
-        post_script="document.body.style.cssText = 'margin: 0; background: white';",
+    title = f"{name}: the alpha peak moves {peak_slope(spectra):.3f} keV/µm per {spectra.unit}"
+    sentence = (
+        "Calibration spectra in two panels, the low end and the alpha peak. The slider picks the spectrum "
+        f"of one {QUANTITY[spectra.unit]} setting; the grey line is the reference spectrum."
     )
+    write_page(figure, path, title, sentence, name)
 
 
 def main():

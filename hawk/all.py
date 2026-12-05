@@ -1,5 +1,6 @@
-"""Rebuild every result of the five sub-tasks from the raw files, in the order of the sub-tasks. Stop at the first
-step that fails. Without DOSBox-X on the PATH, skip the DOS programs of sub-task 4 and go on."""
+"""Rebuild every result of the five sub-tasks from the raw files, in the order of the sub-tasks, and then the dashboard
+of the results. Stop at the first step that fails. Without DOSBox-X on the PATH, skip the DOS programs of sub-task 4
+and go on."""
 
 import argparse
 import shutil
@@ -10,6 +11,7 @@ from hawk import dos
 from hawk.analysis import decoder
 from hawk.analysis.spectra import peak_shift_per_unit, read_spectra
 from hawk.figures.comparison import plot_comparison, read_table
+from hawk.figures.dashboard import write_dashboard
 from hawk.figures.plots import plot_dashboard, plot_globe, plot_map, read_dat
 from hawk.figures.spectra_plots import plot_spectra
 from hawk.figures.two_detectors import compare
@@ -70,6 +72,10 @@ def steps(root, have_dosbox):
         ],
         *[(f"5 decode {name}", partial(decoder.process, ASSIGNMENT / name, decoded)) for name in DECODER_BINARIES],
         ("5 compare the two detectors E0001011 and D2103241", partial(compare, decoded, "E0001011", "D2103241")),
+        (
+            "3 to 5 write the interactive dashboard of the results",
+            partial(write_dashboard, root, root / "6_dashboard" / "index.html"),
+        ),
     ]
 
 

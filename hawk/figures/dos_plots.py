@@ -1,16 +1,27 @@
 from types import SimpleNamespace
 
-import matplotlib.dates as mdates
 import numpy as np
-from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
 from hawk.analysis.corrections import VOLTAGE_BAND, runs
-from hawk.figures.comparison import FAULTS, VOLTAGE_COLOR, WHITE_BOX, shade
-from hawk.figures.plots import DOSE_COLOR, DOSE_EQUIVALENT_COLOR, INK, QUIET_INK
+from hawk.figures.comparison import shade
+from hawk.figures.style import (
+    DOSE_COLOR,
+    DOSE_EQUIVALENT_COLOR,
+    FAULTS,
+    HALO,
+    INK,
+    QUIET_INK,
+    RAW_COLOR,
+    SMALL_SIZE,
+    VOLTAGE_COLOR,
+    frame,
+    panel,
+    save,
+    time_axis,
+)
 
-HI_GAIN_COLOR, LO_GAIN_COLOR = "#ee7fac", "#008a17"
 LOWEST_LINEAL_ENERGY = 0.1
 BINS_PER_DECADE = 20
 DOSES = (
@@ -30,18 +41,21 @@ def voltage_faults(records, setpoint, time):
     )
 
 
-def plot_cumulative_dose(axes, time, cumulative):
+def plot_cumulative_dose(axes, time, cumulative, has_voltage_fault):
     for as_written, corrected, color, label in DOSES:
         axes.plot(time, cumulative[:, as_written], color=color, **WIDE_PALE_LINE)
         axes.plot(time, cumulative[:, corrected], color=color, label=label, **THIN_LINE)
     handles = axes.get_legend_handles_labels()[0] + [
         Line2D([], [], color=QUIET_INK, label="with the dead time factor", **THIN_LINE),
         Line2D([], [], color=QUIET_INK, label="as written by the detector", **WIDE_PALE_LINE),
-        Patch(label=f"voltage fault: more than {VOLTAGE_BAND} V off the setpoint", **FAULTS["voltage"][1]),
     ]
+    if has_voltage_fault:
+        handles.append(
+            Patch(label=f"voltage fault: more than {VOLTAGE_BAND} V off the setpoint", **FAULTS["voltage"][1])
+        )
     axes.set_ylim(bottom=0)
-    axes.set(title="Cumulative dose and dose equivalent over time", ylabel="cumulative dose [µGy] or [µSv]")
-    axes.legend(handles=handles, loc="upper left", **WHITE_BOX)
+    axes.set_ylabel("cumulative dose [µGy] or [µSv]")
+    panel(axes, "a", "Cumulative dose and dose equivalent over time", handles, ncols=2)
 
 
 def plot_high_voltage(axes, time, records, setpoint):
@@ -49,22 +63,28 @@ def plot_high_voltage(axes, time, records, setpoint):
     for edge in (setpoint - VOLTAGE_BAND, setpoint + VOLTAGE_BAND):
         axes.axhline(edge, **band)
     axes.plot(time, [row.high_voltage for row in records], color=VOLTAGE_COLOR, **THIN_LINE)
-    axes.set(title="High voltage of the detector over time", ylabel="high voltage [V]")
-    axes.legend(handles=[Line2D([], [], label=f"setpoint {setpoint:g} V ± {VOLTAGE_BAND} V", **band)], loc="best")
+    axes.set_ylabel("high voltage [V]")
+    handles = [Line2D([], [], label=f"setpoint {setpoint:g} V ± {VOLTAGE_BAND} V", **band)]
+    panel(axes, "b", "High voltage of the detector over time", handles)
 
 
 def edges(spectrum):
     return np.append(spectrum.lower_edge, spectrum.lower_edge[-1] + spectrum.width[-1])
 
 
-def plot_spectra(axes, accumulated, merged, join, parts=()):
+def plot_spectra(axes, accumulated, merged, join, parts=(), panelled=True):
     hi_gain = accumulated.hi_gain
-    for spectrum, color, label in (
-        (hi_gain, HI_GAIN_COLOR, "hi-gain MCA, 0.1 keV/µm channels"),
-        (accumulated.lo_gain, LO_GAIN_COLOR, f"lo-gain MCA, {accumulated.lo_gain.width[0]:g} keV/µm channels"),
-        (merged, INK, "merged spectrum"),
+    for spectrum, color, line, label in (
+        (hi_gain, RAW_COLOR, {"linewidth": 2.4}, "hi-gain MCA, 0.1 keV/µm channels"),
+        (
+            accumulated.lo_gain,
+            RAW_COLOR,
+            {"linewidth": 1.2, "linestyle": "--"},
+            f"lo-gain MCA, {accumulated.lo_gain.width[0]:g} keV/µm channels",
+        ),
+        (merged, INK, {"linewidth": 0.9}, "merged spectrum"),
     ):
-        axes.stairs(spectrum.counts / spectrum.width, edges(spectrum), baseline=None, color=color, label=label)
+        axes.stairs(spectrum.counts / spectrum.width, edges(spectrum), baseline=None, color=color, label=label, **line)
     for part, style, when in zip(parts, ("--", ":"), ("before", "after")):
         label = f"merged, {part.minutes} minutes {when} the HV fault"
         axes.stairs(
@@ -77,7 +97,16 @@ def plot_spectra(axes, accumulated, merged, join, parts=()):
             label=label,
         )
     axes.axvline(join, color=QUIET_INK, linewidth=0.8, linestyle=":")
-    axes.text(join, 1.0, f" join at {join:g} keV/µm", transform=axes.get_xaxis_transform(), va="top", fontsize=8)
+    axes.text(
+        join,
+        0.98,
+        f"join at {join:g} keV/µm ",
+        transform=axes.get_xaxis_transform(),
+        ha="right",
+        va="top",
+        fontsize=SMALL_SIZE,
+        bbox=HALO,
+    )
     axes.annotate(
         f"last hi-gain channel, an overflow: {hi_gain.counts[-1]:,} events",
         (edges(hi_gain)[-1], hi_gain.counts[-1] / hi_gain.width[-1]),
@@ -85,14 +114,12 @@ def plot_spectra(axes, accumulated, merged, join, parts=()):
         textcoords="offset points",
         va="center",
         color=QUIET_INK,
-        fontsize=8,
+        fontsize=SMALL_SIZE,
+        bbox=HALO,
     )
-    axes.set(
-        title=f"Spectrum of all {accumulated.minutes} minutes, merged from the two MCAs",
-        ylabel="counts per keV/µm, log scale",
-        yscale="log",
-    )
-    axes.legend(loc="lower left")
+    axes.set(ylabel="counts per keV/µm, log scale", yscale="log")
+    if panelled:
+        panel(axes, "c", f"Spectrum of all {accumulated.minutes} minutes, merged from the two MCAs", ncols=1)
 
 
 def dose_distribution_on_log_bins(merged, per_decade=BINS_PER_DECADE):
@@ -110,17 +137,20 @@ def plot_dose_distribution(axes, merged):
     log_edges, share = dose_distribution_on_log_bins(merged)
     axes.stairs(share, log_edges, baseline=None, color=INK)
     axes.set_ylim(bottom=0)
-    axes.set(
-        title="Dose distribution y·d(y): equal areas are equal shares of the dose",
-        xlabel="lineal energy y [keV/µm], log scale",
-        ylabel="y·d(y)",
-    )
+    axes.set(xlabel="lineal energy y [keV/µm], log scale", ylabel="y·d(y) [1]")
+    panel(axes, "d", "Dose distribution y·d(y): equal areas are equal shares of the dose")
 
 
 def plot_dose_and_spectrum(records, cumulative, setpoint, accumulated, merged, parts, join, name, path):
     time = np.array([row.time for row in records], dtype="datetime64[s]")
     faults = voltage_faults(records, setpoint, time)
-    figure = Figure(figsize=(14, 8), layout="constrained")
+    sentence = (
+        "The dose and the dose equivalent add up over the measurement, and the high voltage of the detector shows "
+        "when it left its setpoint. On the right, the spectrum of the whole file from the two MCAs, and the share "
+        "of the dose that each lineal energy carries."
+    )
+    title = f"{name}, {records[0].time:%d %b %Y}: cumulative dose and spectrum from the manufacturer's programs"
+    figure = frame(14, 8, title, sentence, name)
     left, right = figure.add_gridspec(1, 2)
     times = left.subgridspec(2, 1, height_ratios=(3, 2))
     lineal = right.subgridspec(2, 1)
@@ -130,20 +160,14 @@ def plot_dose_and_spectrum(records, cumulative, setpoint, accumulated, merged, p
     distribution = figure.add_subplot(lineal[1], sharex=spectra)
     for axes in (dose, voltage):
         shade(axes, faults, ("voltage",))
-    plot_cumulative_dose(dose, time, cumulative)
+    plot_cumulative_dose(dose, time, cumulative, bool(faults.first))
     plot_high_voltage(voltage, time, records, setpoint)
     plot_spectra(spectra, accumulated, merged, join, parts if all(part.minutes for part in parts) else ())
     plot_dose_distribution(distribution, merged)
-    for axes in (dose, voltage, spectra, distribution):
-        axes.grid()
-    for axes in (dose, spectra):
-        axes.tick_params(labelbottom=False)
-    locator = mdates.AutoDateLocator()
-    voltage.xaxis.set_major_locator(locator)
-    voltage.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
-    voltage.set_xlabel("time [detector clock]")
+    for axes in (dose, voltage):
+        time_axis(axes, "time [detector clock]")
+    spectra.set_xlabel("lineal energy y [keV/µm], log scale")
     distribution.set_xscale("log")
     distribution.set_xlim(LOWEST_LINEAL_ENERGY, edges(merged)[-1])
     distribution.xaxis.set_major_formatter("{x:g}")
-    figure.suptitle(f"{name}, {records[0].time:%d %b %Y}", x=0.01, ha="left")
-    figure.savefig(path)
+    save(figure, path)

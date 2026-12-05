@@ -2,21 +2,34 @@ import argparse
 from pathlib import Path
 from typing import NamedTuple
 
-import matplotlib.dates as mdates
 import numpy as np
-from matplotlib.figure import Figure
+from matplotlib.patches import Patch
 
 from hawk.analysis.spectrum import Spectrum
-from hawk.figures.comparison import WHITE_BOX
-from hawk.figures.decoder_plots import ROOM_FOR_THE_LEGEND
+from hawk.figures.decoder_plots import POISSON_BAND
 from hawk.figures.dos_plots import LOWEST_LINEAL_ENERGY, edges
+from hawk.figures.style import (
+    DISAGREEMENT_COLOR,
+    FIRST_DETECTOR_COLOR,
+    SECOND_DETECTOR_COLOR,
+    frame,
+    panel,
+    save,
+    time_axis,
+)
 
-COLORS = ("#6a4ce2", "#008a17")
 DOSE_RATE, DOSE_EQUIVALENT_RATE, BURST = 0, 1, 8
 HIGH_LET_DOSE_AND_ITS_ERROR, WITHOUT_THE_BURSTS_AND_ITS_ERROR = (4, 5), (6, 7)
 LARGEST_ROW_SHIFT = 10
-LINE, DASHED_LINE = {"linewidth": 1.1}, {"linewidth": 1.1, "linestyle": "--"}
-DOTS = {"linestyle": "none", "marker": "o", "markersize": 2.5}
+DISAGREEMENT_FACTOR = 3
+DISAGREEMENT_HEADER = (
+    "# time [clock of the second detector], dose_rate_first [uGy/h], dose_rate_second [uGy/h], ratio / median ratio"
+)
+LOOKS = ({"color": FIRST_DETECTOR_COLOR, "linewidth": 1.6}, {"color": SECOND_DETECTOR_COLOR, "linewidth": 0.7})
+DOTS = (
+    {"color": FIRST_DETECTOR_COLOR, "linestyle": "none", "marker": "o", "markersize": 2.5},
+    {"color": SECOND_DETECTOR_COLOR, "linestyle": "none", "marker": "x", "markersize": 3},
+)
 
 
 class Detector(NamedTuple):
@@ -53,6 +66,42 @@ def on_the_clock_of(first, second):
     return first._replace(time=first.time + clock_shift), clock_shift, row_shift, agreement(first, second, row_shift)
 
 
+def disagreement(first, second, row_shift):
+    rows_of_the_first, rows_of_the_second = paired_rows(first, second, row_shift)
+    ratio = first.values[rows_of_the_first, DOSE_RATE] / second.values[rows_of_the_second, DOSE_RATE]
+    off = np.abs(np.log10(ratio / np.median(ratio))) > np.log10(DISAGREEMENT_FACTOR)
+    return rows_of_the_first[off], rows_of_the_second[off]
+
+
+def disagreement_lines(first, second, row_shift):
+    rows_of_the_first, rows_of_the_second = paired_rows(first, second, row_shift)
+    ratio = first.values[rows_of_the_first, DOSE_RATE] / second.values[rows_of_the_second, DOSE_RATE]
+    median = np.median(ratio)
+    off_first, off_second = disagreement(first, second, row_shift)
+    return [
+        f"{second.time[b]}, {first.values[a, DOSE_RATE]:.5f}, {second.values[b, DOSE_RATE]:.5f}, "
+        f"{first.values[a, DOSE_RATE] / second.values[b, DOSE_RATE] / median:.2f}"
+        for a, b in zip(off_first, off_second)
+    ]
+
+
+def high_let_dose_without(detector, rows):
+    dose_column, error_column = HIGH_LET_DOSE_AND_ITS_ERROR
+    dose, variance = detector.values[:, dose_column], detector.values[:, error_column] ** 2
+    dose_left_out, variance_left_out = np.diff(dose, prepend=0)[rows].sum(), np.diff(variance, prepend=0)[rows].sum()
+    return dose[-1] - dose_left_out, np.sqrt(variance[-1] - variance_left_out)
+
+
+def high_let_comparison(first, second, rows_of_the_first, rows_of_the_second, minutes):
+    dose_first, error_first = high_let_dose_without(first, rows_of_the_first)
+    dose_second, error_second = high_let_dose_without(second, rows_of_the_second)
+    return (
+        f"# high-LET dose, {minutes}: {first.name} - {second.name} = {dose_first - dose_second:.3f} +- "
+        f"{np.hypot(error_first, error_second):.3f} uGy (Poisson counting, 1 sigma), "
+        f"ratio {first.name} / {second.name} = {dose_first / dose_second:.2f}"
+    )
+
+
 def high_let_gap(first, second, row_shift):
     detectors, rows = (first, second), paired_rows(first, second, row_shift)
     no_burst = np.all([detector.values[pair, BURST] == 0 for detector, pair in zip(detectors, rows)], axis=0)
@@ -64,41 +113,53 @@ def high_let_gap(first, second, row_shift):
     return doses, errors, 100 * gap / doses[0], gap / np.hypot(*errors)
 
 
-def plot_over_time(axes, detectors, column, title, ylabel, line, **scale):
-    for detector, color in zip(detectors, COLORS):
-        axes.plot(detector.time, detector.values[:, column], color=color, label=detector.name, **line)
-    axes.set(title=title, ylabel=ylabel, **scale)
+def shade_disagreement(axes, first, rows):
+    for row in rows:
+        axes.axvspan(
+            first.time[row] - np.timedelta64(30, "s"),
+            first.time[row] + np.timedelta64(30, "s"),
+            color=DISAGREEMENT_COLOR,
+            alpha=0.4,
+            linewidth=0,
+        )
+
+
+def plot_over_time(axes, detectors, column, ylabel, **scale):
+    for detector, look in zip(detectors, LOOKS):
+        axes.plot(detector.time, detector.values[:, column], label=detector.name, **look)
+    axes.set(ylabel=ylabel, **scale)
+    axes.yaxis.set_major_formatter("{x:g}")
 
 
 def plot_quality_factor(axes, detectors):
-    for detector, color in zip(detectors, COLORS):
+    for detector, dots in zip(detectors, DOTS):
         quality_factor = detector.values[:, DOSE_EQUIVALENT_RATE] / detector.values[:, DOSE_RATE]
-        axes.plot(detector.time, quality_factor, color=color, **DOTS)
-    axes.set(title="Quality factor Q of each minute: dose equivalent / dose", ylabel="Q, log scale", yscale="log")
+        axes.plot(detector.time, quality_factor, label=detector.name, **dots)
+    axes.set(ylabel="Q [1], log scale", yscale="log")
     axes.yaxis.set_major_formatter("{x:g}")
 
 
 def plot_cumulative_high_let_dose(axes, detectors):
-    for detector, color in zip(detectors, COLORS):
+    for detector, look in zip(detectors, LOOKS):
         for (dose, error), line, name in (
-            (HIGH_LET_DOSE_AND_ITS_ERROR, LINE, detector.name),
-            (WITHOUT_THE_BURSTS_AND_ITS_ERROR, DASHED_LINE, f"{detector.name} without its bursts"),
+            (HIGH_LET_DOSE_AND_ITS_ERROR, look, detector.name),
+            (WITHOUT_THE_BURSTS_AND_ITS_ERROR, {**look, "linestyle": "--"}, f"{detector.name} without its bursts"),
         ):
             last = f"{detector.values[-1, dose]:.3f} ± {detector.values[-1, error]:.3f} µGy at the end"
-            axes.plot(detector.time, detector.values[:, dose], color=color, label=f"{name}: {last}", **line)
-    axes.set_ylim(0, ROOM_FOR_THE_LEGEND * axes.get_ylim()[1])
-    axes.set(title="Cumulative high-LET dose over time, with its counting error", ylabel="cumulative dose [µGy]")
-    axes.legend(loc="upper left", **WHITE_BOX)
+            axes.plot(detector.time, detector.values[:, dose], label=f"{name}: {last}", **line)
+        dose, error = (detector.values[:, column] for column in HIGH_LET_DOSE_AND_ITS_ERROR)
+        axes.fill_between(detector.time, dose - error, dose + error, color=look["color"], **POISSON_BAND)
+    axes.set_ylim(bottom=0)
+    axes.set(ylabel="cumulative dose [µGy]")
 
 
 def plot_spectra(axes, detectors):
-    for detector, color in zip(detectors, COLORS):
+    for detector, look in zip(detectors, LOOKS):
         spectrum = detector.spectrum
         counts_per_width = spectrum.counts / spectrum.width
-        axes.stairs(counts_per_width, edges(spectrum), baseline=None, color=color, label=detector.name)
+        axes.stairs(counts_per_width, edges(spectrum), baseline=None, label=detector.name, **look)
     highest = max(edges(detector.spectrum)[-1] for detector in detectors)
     axes.set(
-        title="Merged spectrum of the whole flight",
         xlabel="lineal energy y [keV/µm], log scale",
         ylabel="counts per keV/µm, log scale",
         xscale="log",
@@ -106,14 +167,34 @@ def plot_spectra(axes, detectors):
         xlim=(LOWEST_LINEAL_ENERGY, highest),
     )
     axes.xaxis.set_major_formatter("{x:g}")
-    axes.legend(loc="upper right", **WHITE_BOX)
 
 
 def compare(folder, first_name, second_name):
     second = read_detector(folder, second_name)
     first, clock_shift, row_shift, correlation = on_the_clock_of(read_detector(folder, first_name), second)
+    off_first, off_second = disagreement(first, second, row_shift)
+    lines = [
+        high_let_comparison(first, second, [], [], "whole files"),
+        high_let_comparison(first, second, off_first, off_second, f"without the {len(off_first)} disagreeing minutes"),
+        DISAGREEMENT_HEADER,
+        *disagreement_lines(first, second, row_shift),
+    ]
+    (folder / "disagreement.dat").write_text("\n".join(lines) + "\n", encoding="utf-8")
     detectors = (first, second)
-    figure = Figure(figsize=(14, 9), layout="constrained")
+    seconds = clock_shift / np.timedelta64(1, "s")
+    doses, errors, percent, sigmas = high_let_gap(first, second, row_shift)
+    figure = frame(
+        14,
+        9,
+        f"Two detectors on one flight: {first.name} and {second.name}",
+        f"The clock of {first.name} is moved by {seconds:,.0f} s. "
+        f"After that, the logarithms of the two dose rates correlate with r = {correlation:.2f}. "
+        f"The yellow bands mark {len(off_first)} minutes where the two disagree more than {DISAGREEMENT_FACTOR} "
+        "times (listed in disagreement.dat). The high-LET dose of the paired minutes without bursts is "
+        f"{doses[0]:.3f} ± {errors[0]:.3f} against {doses[1]:.3f} ± {errors[1]:.3f} µGy, "
+        f"a gap of {percent:.0f} % = {sigmas:.1f} times its counting error.",
+        f"{first.name}_dose.dat, {second.name}_dose.dat, {first.name}_spectrum.dat, {second.name}_spectrum.dat",
+    )
     left, right = figure.add_gridspec(1, 2)
     over_time = left.subgridspec(3, 1)
     other = right.subgridspec(2, 1, height_ratios=(3, 2))
@@ -122,52 +203,24 @@ def compare(folder, first_name, second_name):
     quality_factor = figure.add_subplot(over_time[2], sharex=dose_rate)
     spectra = figure.add_subplot(other[0])
     high_let = figure.add_subplot(other[1])
+    plot_over_time(dose_rate, detectors, DOSE_RATE, "dose rate [µGy/h], log scale", yscale="log")
     plot_over_time(
-        dose_rate, detectors, DOSE_RATE, "Dose rate over time", "dose rate [µGy/h], log scale", LINE, yscale="log"
+        dose_equivalent_rate, detectors, DOSE_EQUIVALENT_RATE, "dose equivalent rate [µSv/h], log scale", yscale="log"
     )
-    plot_over_time(
-        dose_equivalent_rate,
-        detectors,
-        DOSE_EQUIVALENT_RATE,
-        "Dose equivalent rate over time",
-        "dose equivalent rate [µSv/h], log scale",
-        LINE,
-        yscale="log",
-    )
-    dose_rate.legend(loc="upper left", **WHITE_BOX)
+    for axes in (dose_rate, dose_equivalent_rate, quality_factor):
+        shade_disagreement(axes, first, off_first)
     plot_quality_factor(quality_factor, detectors)
     plot_spectra(spectra, detectors)
     plot_cumulative_high_let_dose(high_let, detectors)
-    for axes in (dose_rate, dose_equivalent_rate, quality_factor, spectra, high_let):
-        axes.grid()
-    for axes in (dose_rate, dose_equivalent_rate):
-        axes.tick_params(labelbottom=False)
-    for axes in (quality_factor, high_let):
-        locator = mdates.AutoDateLocator()
-        axes.xaxis.set_major_locator(locator)
-        axes.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
-        axes.set_xlabel(f"time [clock of {second.name}]")
-    doses, errors, percent, sigmas = high_let_gap(first, second, row_shift)
-    high_let.text(
-        0.98,
-        0.04,
-        "paired minutes without bursts:\n"
-        f"{doses[0]:.3f} ± {errors[0]:.3f} against {doses[1]:.3f} ± {errors[1]:.3f} µGy,\n"
-        f"a gap of {percent:.0f} % = {sigmas:.1f} times its counting error",
-        transform=high_let.transAxes,
-        ha="right",
-        va="bottom",
-        bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.9},
-    )
-    seconds = clock_shift / np.timedelta64(1, "s")
-    figure.suptitle(
-        f"Two detectors on one flight: {first.name} and {second.name}\n"
-        f"The clock of {first.name} is moved by {seconds:,.0f} s. "
-        f"After that, the logarithms of the two dose rates correlate with r = {correlation:.2f}.",
-        x=0.01,
-        ha="left",
-    )
-    figure.savefig(folder / "comparison.png")
+    band = Patch(facecolor=DISAGREEMENT_COLOR, alpha=0.4, linewidth=0, label=f"disagree > {DISAGREEMENT_FACTOR} times")
+    panel(dose_rate, "a", "Dose rate", handles=dose_rate.get_legend_handles_labels()[0] + [band])
+    panel(dose_equivalent_rate, "b", "Dose equivalent rate")
+    panel(quality_factor, "c", "Quality factor Q of each minute: dose equivalent / dose")
+    panel(spectra, "d", "Merged spectrum of the whole flight")
+    panel(high_let, "e", "Cumulative high-LET dose over time, with its counting error", ncols=1)
+    for axes in (dose_rate, dose_equivalent_rate, quality_factor, high_let):
+        time_axis(axes, f"time [clock of {second.name}]")
+    save(figure, folder / "comparison.png")
 
 
 def main():

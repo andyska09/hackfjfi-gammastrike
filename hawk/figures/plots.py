@@ -1,35 +1,47 @@
 import argparse
+import json
 from pathlib import Path
 from typing import NamedTuple
 
 import cartopy
 import cartopy.crs as ccrs
 import cartopy.feature as cfeature
-import matplotlib
-import matplotlib.dates as mdates
 import numpy as np
 import plotly.graph_objects as go
 import shapely
-from matplotlib.colors import LinearSegmentedColormap, LogNorm
-from matplotlib.figure import Figure
+from matplotlib.colors import LogNorm
 from matplotlib.ticker import LogLocator
 from scipy.stats import spearmanr
 
 from hawk.analysis.corrections import EARTH_RADIUS_KM, EVENT_QUALITY_FACTOR
-
-INK, QUIET_INK, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
-OCEAN, LAND, COAST = "#f9f9f9", "#e7e7e7", "#9c9c9c"
-DOSE_COLOR, DOSE_EQUIVALENT_COLOR, EVENT_COLOR = "#257de0", "#f47230", "#00b894"
-DOSE_RAMP = ["#84b9f3", "#519ced", "#257de0", "#1b64be", "#0f4a96"]
-DOSE_COLORMAP = LinearSegmentedColormap.from_list("dose", DOSE_RAMP)
-GLOBE_BACKGROUND, GLOBE_INK, GLOBE_QUIET_INK = "#111111", "#efefef", "#9c9c9c"
-GLOBE_OCEAN, GLOBE_LAND, GLOBE_COAST = "#1e2124", "#34363a", "#6b6f75"
-ROUTE_RAMP = ["#c66000", "#d97f3b", "#eb9e69", "#fdbd93", "#ffdcbc"]
-ROUTE_COLORSCALE = [[step / (len(ROUTE_RAMP) - 1), color] for step, color in enumerate(ROUTE_RAMP)]
+from hawk.figures.style import (
+    COAST,
+    DOSE_COLOR,
+    DOSE_COLORMAP,
+    DOSE_COLORSCALE,
+    DOSE_EQUIVALENT_COLOR,
+    EVENT_COLOR,
+    FAULTS,
+    GRID,
+    HALO,
+    INK,
+    LAND,
+    OCEAN,
+    PAPER,
+    QUIET_INK,
+    frame,
+    panel,
+    save,
+    time_axis,
+    write_page,
+)
 
 ALTITUDE_STRETCH = 100
 CAMERA_DISTANCE = 1.3
 MAP_MARGIN = 5
+ROUTE_WIDTH = 3
+MAP_WIDTH = 7
+MAP_EXTRAS = 1.2
 
 HOVER = (
     "<b>%{customdata[3]:.3f} µGy/h</b> dose rate<br>"
@@ -41,25 +53,6 @@ HOVER = (
 )
 
 cartopy.config["pre_existing_data_dir"] = Path(__file__).parent / "maps"
-
-matplotlib.rcParams.update(
-    {
-        "font.size": 10,
-        "text.color": INK,
-        "axes.edgecolor": AXIS,
-        "axes.labelcolor": QUIET_INK,
-        "axes.spines.top": False,
-        "axes.spines.right": False,
-        "axes.titlelocation": "left",
-        "axes.titlesize": 11,
-        "grid.color": GRID,
-        "grid.linewidth": 0.6,
-        "xtick.color": QUIET_INK,
-        "ytick.color": QUIET_INK,
-        "legend.frameon": False,
-        "savefig.dpi": 200,
-    }
-)
 
 
 class Flight(NamedTuple):
@@ -76,6 +69,12 @@ def read_dat(path):
     rows = [line.split(",") for line in lines if not line.startswith("#")]
     time = np.array([row[0].strip() for row in rows], dtype="datetime64[s]")
     return Flight(time, *np.array([row[1:6] for row in rows], dtype=float).T)
+
+
+def without_zero_fixes(flight):
+    zero = (flight.latitude == 0) & (flight.longitude == 0)
+    position = {name: np.where(zero, np.nan, getattr(flight, name)) for name in ("latitude", "longitude", "altitude")}
+    return flight._replace(**position), int(zero.sum())
 
 
 def dose_event(flight):
@@ -112,18 +111,29 @@ def clock(time):
     return f"{time.item():%H:%M} UTC"
 
 
+def map_extent(longitudes, latitudes, margin):
+    return [
+        np.nanmin(longitudes) - margin,
+        np.nanmax(longitudes) + margin,
+        np.nanmin(latitudes) - margin,
+        np.nanmax(latitudes) + margin,
+    ]
+
+
+def map_shape(longitudes, latitudes, margin):
+    latitude, longitude = middle(latitudes, longitudes)
+    west, east, south, north = map_extent(longitudes, latitudes, margin)
+    border = shapely.box(west, south, east, north).exterior
+    left, bottom, right, top = (
+        ccrs.Orthographic(longitude, latitude).project_geometry(border, ccrs.PlateCarree()).bounds
+    )
+    return (top - bottom) / (right - left)
+
+
 def base_map(figure, place, longitudes, latitudes, margin):
     latitude, longitude = middle(latitudes, longitudes)
     axes = figure.add_subplot(place, projection=ccrs.Orthographic(longitude, latitude))
-    axes.set_extent(
-        [
-            np.nanmin(longitudes) - margin,
-            np.nanmax(longitudes) + margin,
-            np.nanmin(latitudes) - margin,
-            np.nanmax(latitudes) + margin,
-        ],
-        crs=ccrs.PlateCarree(),
-    )
+    axes.set_extent(map_extent(longitudes, latitudes, margin), crs=ccrs.PlateCarree())
     axes.add_feature(cfeature.OCEAN.with_scale("110m"), facecolor=OCEAN)
     axes.add_feature(cfeature.LAND.with_scale("110m"), facecolor=LAND)
     axes.coastlines("110m", color=COAST, linewidth=0.4)
@@ -132,7 +142,15 @@ def base_map(figure, place, longitudes, latitudes, margin):
 
 
 def plot_map(flight, name, path):
-    figure = Figure(figsize=(7, 7.8), layout="constrained")
+    flight, left_out = without_zero_fixes(flight)
+    sentence = (
+        "Each point is one GPS fix of the flight, and its colour gives the dose rate there. "
+        "The two labels give the time of the first and of the last fix."
+    )
+    if left_out:
+        sentence += f" {left_out} fix at 0° N, 0° E is left out; the corrected route is in results/3_corrections."
+    height = MAP_WIDTH * map_shape(flight.longitude, flight.latitude, MAP_MARGIN) + MAP_EXTRAS
+    figure = frame(MAP_WIDTH, height, f"GPS route of {name}", sentence, name)
     axes = base_map(figure, 111, flight.longitude, flight.latitude, MAP_MARGIN)
     points = axes.scatter(
         flight.longitude,
@@ -146,15 +164,25 @@ def plot_map(flight, name, path):
     )
     for index in first_and_last_fix(flight):
         x, y = axes.projection.transform_point(flight.longitude[index], flight.latitude[index], ccrs.PlateCarree())
-        axes.annotate(clock(flight.time[index]), (x, y), xytext=(6, -4), textcoords="offset points", va="top")
+        axes.annotate(
+            clock(flight.time[index]), (x, y), xytext=(6, -4), textcoords="offset points", va="top", bbox=HALO
+        )
     colorbar = figure.colorbar(points, ax=axes, orientation="horizontal", shrink=0.6, label="dose rate [µGy/h]")
     colorbar.ax.xaxis.set_major_formatter("{x:g}")
-    axes.set_title(f"GPS route of {name}")
-    figure.savefig(path)
+    panel(axes, "a", "GPS fixes, coloured by the dose rate")
+    save(figure, path)
 
 
 def plot_dashboard(flight, name, path):
-    figure = Figure(figsize=(13, 7), layout="constrained")
+    flight, _ = without_zero_fixes(flight)
+    sentence = (
+        "The dose rate and the dose equivalent rate of the flight over time (a), its altitude (b), and the dose rate "
+        f"against the altitude (c). The green band marks the dose event, where Q is above {EVENT_QUALITY_FACTOR}. "
+        "The rank correlation of altitude and dose rate, outside the dose event: "
+        f"Spearman ρ = {dose_rate_altitude_correlation(flight):.2f}."
+    )
+    title = f"Dose rates and altitude of {name}, {flight.time[0].item():%d %b %Y}"
+    figure = frame(13, 7, title, sentence, name)
     grid = figure.add_gridspec(2, 2, width_ratios=(2, 1), height_ratios=(3, 2))
     rates = figure.add_subplot(grid[0, 0])
     altitude = figure.add_subplot(grid[1, 0], sharex=rates)
@@ -168,10 +196,9 @@ def plot_dashboard(flight, name, path):
             1,
             where=event,
             transform=axes.get_xaxis_transform(),
-            color=EVENT_COLOR,
-            alpha=0.15,
             linewidth=0,
             label=f"dose event, Q > {EVENT_QUALITY_FACTOR}",
+            **FAULTS["dose_event"][1],
         )
 
     rates.plot(flight.time, flight.dose_rate, color=DOSE_COLOR, linewidth=1.2, label="dose rate [µGy/h]")
@@ -182,56 +209,36 @@ def plot_dashboard(flight, name, path):
         linewidth=1.2,
         label="dose equivalent rate [µSv/h]",
     )
-    rates.set(
-        title="Dose rate and dose equivalent rate over time",
-        ylabel="rate [µGy/h or µSv/h], log scale",
-        xlabel="time [UTC]",
-        yscale="log",
-    )
-    rates.legend(loc="upper right")
+    rates.set(ylabel="rate [µGy/h or µSv/h], log scale", yscale="log")
+    panel(rates, "a", "Dose rate and dose equivalent rate over time", ncols=2)
 
     altitude.plot(flight.time, flight.altitude / 1000, color=INK, linewidth=1.2)
-    altitude.set(title="Altitude over time", ylabel="altitude [km]", xlabel="time [UTC]")
-    locator = mdates.AutoDateLocator()
-    altitude.xaxis.set_major_locator(locator)
-    altitude.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
+    altitude.set(ylabel="altitude [km]")
+    panel(altitude, "b", "Altitude over time")
+    for axes in (rates, altitude):
+        time_axis(axes, "time [UTC]")
 
-    for rows, color, label in (
-        (~event, DOSE_COLOR, "outside the dose event"),
-        (event, EVENT_COLOR, f"dose event, Q > {EVENT_QUALITY_FACTOR}" + ", not in ρ"),
+    for rows, color, marker, label in (
+        (~event, DOSE_COLOR, "o", "outside the dose event"),
+        (event, EVENT_COLOR, "s", f"dose event, Q > {EVENT_QUALITY_FACTOR}" + ", not in ρ"),
     ):
         scatter.scatter(
             flight.altitude[rows] / 1000,
             flight.dose_rate[rows],
             s=12,
             color=color,
-            edgecolors="white",
+            marker=marker,
+            edgecolors=PAPER,
             linewidths=0.4,
             label=label,
         )
-    scatter.legend(loc="upper left", bbox_to_anchor=(0.02, 0.88))
-    scatter.set(
-        title="Dose rate vs altitude",
-        xlabel="altitude [km]",
-        ylabel="dose rate [µGy/h], log scale",
-        yscale="log",
-    )
-    scatter.text(
-        0.04,
-        0.96,
-        "rank correlation of altitude and dose rate,\n"
-        f"outside the dose event: Spearman ρ = {dose_rate_altitude_correlation(flight):.2f}",
-        transform=scatter.transAxes,
-        va="top",
-    )
+    scatter.set(xlabel="altitude [km]", ylabel="dose rate [µGy/h], log scale", yscale="log")
+    panel(scatter, "c", "Dose rate against altitude", ncols=1)
 
-    for axes in (rates, altitude, scatter):
-        axes.grid()
     for axes in (rates, scatter):
         axes.yaxis.set_major_locator(LogLocator(subs=(1, 2, 5)))
         axes.yaxis.set_major_formatter("{x:g}")
-    figure.suptitle(f"{name}, {flight.time[0].item():%d %b %Y}", x=0.01, ha="left")
-    figure.savefig(path)
+    save(figure, path)
 
 
 def earth(light):
@@ -245,7 +252,7 @@ def earth(light):
         surfacecolor=shapely.contains_xy(land, longitude, latitude).astype(float),
         cmin=0,
         cmax=1,
-        colorscale=[[0, GLOBE_OCEAN], [1, GLOBE_LAND]],
+        colorscale=[[0, OCEAN], [1, LAND]],
         showscale=False,
         hoverinfo="skip",
         lighting={"ambient": 0.7, "diffuse": 0.3, "specular": 0, "fresnel": 0},
@@ -259,7 +266,7 @@ def coastlines():
         longitude, latitude = np.array(line.coords).T
         pieces += [cartesian(latitude, longitude, EARTH_RADIUS_KM * 1.002), np.full((3, 1), np.nan)]
     x, y, z = np.hstack(pieces)
-    return go.Scatter3d(x=x, y=y, z=z, mode="lines", line={"color": GLOBE_COAST, "width": 1.5}, hoverinfo="skip")
+    return go.Scatter3d(x=x, y=y, z=z, mode="lines", line={"color": COAST, "width": 1.5}, hoverinfo="skip")
 
 
 def curtain(flight, air, shades):
@@ -327,17 +334,18 @@ def end_labels(flight, air):
             "ay": 24,
             "arrowhead": 0,
             "arrowwidth": 1,
-            "arrowcolor": GLOBE_QUIET_INK,
+            "arrowcolor": QUIET_INK,
             "xanchor": "left",
-            "font": {"color": GLOBE_INK},
+            "font": {"color": INK},
         }
         for index in first_and_last_fix(flight)
     ]
 
 
 def plot_globe(flight, name, path):
+    flight, _ = without_zero_fixes(flight)
     log_dose_rate = np.log10(flight.dose_rate)
-    shades = {"colorscale": ROUTE_COLORSCALE, "cmin": log_dose_rate.min(), "cmax": log_dose_rate.max()}
+    shades = {"colorscale": DOSE_COLORSCALE, "cmin": log_dose_rate.min(), "cmax": log_dose_rate.max()}
     air = cartesian(flight.latitude, flight.longitude, EARTH_RADIUS_KM + ALTITUDE_STRETCH * flight.altitude / 1000)
     latitude, longitude = middle(flight.latitude, flight.longitude)
     eye = dict(zip("xyz", cartesian(latitude, longitude, CAMERA_DISTANCE)))
@@ -345,24 +353,8 @@ def plot_globe(flight, name, path):
     figure = go.Figure([earth(light), coastlines(), curtain(flight, air, shades), route(flight, air, shades)])
     hidden = {"visible": False}
     figure.update_layout(
-        template="plotly_dark",
-        paper_bgcolor=GLOBE_BACKGROUND,
-        title={"text": f"Route of {name} above the Earth, altitude stretched {ALTITUDE_STRETCH}×, color = dose rate"},
-        font={"family": "system-ui, -apple-system, Segoe UI, sans-serif", "color": GLOBE_INK},
         showlegend=False,
-        margin={"l": 0, "r": 0, "t": 60, "b": 30},
-        annotations=[
-            {
-                "text": "drag to turn · scroll to zoom · hover the route for its values",
-                "x": 0.01,
-                "y": 0.0,
-                "xref": "paper",
-                "yref": "paper",
-                "xanchor": "left",
-                "showarrow": False,
-                "font": {"color": GLOBE_QUIET_INK},
-            }
-        ],
+        margin={"l": 0, "r": 0, "t": 40, "b": 0},
         scene={
             "xaxis": hidden,
             "yaxis": hidden,
@@ -372,12 +364,37 @@ def plot_globe(flight, name, path):
             "annotations": end_labels(flight, air),
         },
     )
-    figure.write_html(
+    write_page(
+        figure,
         path,
-        include_plotlyjs=True,
-        default_height="100vh",
-        post_script=f"document.body.style.cssText = 'margin: 0; background: {GLOBE_BACKGROUND}';",
+        f"Route of {name} above the Earth, altitude stretched {ALTITUDE_STRETCH}×, colour = dose rate",
+        "The line is the route of the flight, and the curtain below it reaches down to the ground. "
+        "Drag to turn · scroll to zoom · hover the route for its values.",
+        name,
     )
+
+
+def write_route(flight, path):
+    flight, _ = without_zero_fixes(flight)
+    has_fix = ~np.isnan(flight.latitude)
+    runs = np.split(np.arange(len(has_fix)), np.flatnonzero(np.diff(has_fix)) + 1)
+    positions = np.column_stack([flight.longitude, flight.latitude])
+    features = [
+        {
+            "type": "Feature",
+            "properties": {
+                "first_fix": flight.time[run[0]].item().isoformat(),
+                "last_fix": flight.time[run[-1]].item().isoformat(),
+                "stroke": INK,
+                "stroke-width": ROUTE_WIDTH,
+            },
+            "geometry": {"type": "LineString", "coordinates": positions[run].tolist()},
+        }
+        for run in runs
+        if has_fix[run[0]] and len(run) > 1
+    ]
+    collection = {"type": "FeatureCollection", "features": features}
+    Path(path).write_text(json.dumps(collection, indent=1) + "\n", encoding="utf-8")
 
 
 def main():
@@ -393,6 +410,7 @@ def main():
     plot_map(flight, args.dat.name, f"{stem}_map.png")
     plot_dashboard(flight, args.dat.name, f"{stem}_dashboard.png")
     plot_globe(flight, args.dat.name, f"{stem}_globe.html")
+    write_route(flight, f"{stem}_route.geojson")
 
 
 if __name__ == "__main__":

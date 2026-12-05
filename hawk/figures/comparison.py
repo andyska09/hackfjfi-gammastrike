@@ -5,46 +5,32 @@ from types import SimpleNamespace
 import cartopy.crs as ccrs
 import matplotlib.dates as mdates
 import numpy as np
-from matplotlib.colors import to_rgb
-from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import LogLocator, MaxNLocator
 
 from hawk.analysis.corrections import SPEED_LIMIT_KMH, TEMPERATURE_BAND, VOLTAGE_BAND
-from hawk.figures.plots import (
+from hawk.figures.plots import MAP_MARGIN, base_map, clock, first_and_last_fix
+from hawk.figures.style import (
     AXIS,
     DOSE_COLOR,
     DOSE_EQUIVALENT_COLOR,
-    EVENT_COLOR,
+    FAULTS,
+    HALO,
     INK,
-    MAP_MARGIN,
+    PAPER,
     QUIET_INK,
-    base_map,
-    clock,
-    first_and_last_fix,
+    RAW_COLOR,
+    SMALL_SIZE,
+    TEMPERATURE_COLOR,
+    VOLTAGE_COLOR,
+    frame,
+    panel,
+    save,
+    time_axis,
 )
+from hawk.formats.table import HOURS_PER_ROW
 
-VOLTAGE_COLOR, TEMPERATURE_COLOR, FILLED_COLOR = "#6a4ce2", "#ec4647", "#f2a600"
-
-
-def tint(color, share):
-    return share * np.array(to_rgb(color)) + 1 - share
-
-
-FAULTS = {
-    "dose_event": ("dose event", {"facecolor": tint(EVENT_COLOR, 0.18)}),
-    "voltage": ("voltage fault", {"facecolor": tint(VOLTAGE_COLOR, 0.2)}),
-    "temperature": ("temperature fault", {"facecolor": tint(TEMPERATURE_COLOR, 0.25)}),
-    "temperature_constant": (
-        "constant temperature",
-        {"facecolor": "none", "edgecolor": "none", "hatch": "///", "hatchcolor": AXIS, "hatch_linewidth": 0.6},
-    ),
-    "voltage_constant": (
-        "constant voltage",
-        {"facecolor": "none", "edgecolor": "none", "hatch": "\\\\\\", "hatchcolor": AXIS, "hatch_linewidth": 0.6},
-    ),
-}
 RATES = (
     ("dose_rate", DOSE_COLOR, "dose rate [µGy/h]"),
     ("dose_equivalent_rate", DOSE_EQUIVALENT_COLOR, "dose equivalent rate [µSv/h]"),
@@ -60,8 +46,12 @@ TYPES = {
 HALF_ROW = np.timedelta64(30, "s")
 OFF_SCALE_BANDS = 6
 ZOOM_MARGIN = 3
-WHITE_BOX = {"frameon": True, "facecolor": "white", "edgecolor": "none", "framealpha": 0.9}
-HALO = {"facecolor": "white", "edgecolor": "none", "alpha": 0.75, "pad": 1}
+SENTENCE = (
+    "Left: the GPS route of the flight before and after the correction, and a zoom on its start, where longitudes "
+    "east of Greenwich were written as west. Right: the dose rate and the dose equivalent rate before and after "
+    "the correction, the change that the correction made in percent, and the high voltage and the temperature of "
+    "the detector. The bands mark the faulty sections, so each change of a rate can be traced to its fault."
+)
 
 
 def read_table(path):
@@ -70,6 +60,21 @@ def read_table(path):
     columns = zip(*(line.split(", ") for line in lines))
     return SimpleNamespace(
         **{name: np.array(values, dtype=TYPES.get(name, float)) for name, values in zip(names, columns)}
+    )
+
+
+def flight_dose(table):
+    return table.dose_rate.sum() * HOURS_PER_ROW, table.dose_equivalent_rate.sum() * HOURS_PER_ROW
+
+
+def ledger(uncorrected, corrected, sections):
+    (dose_before, equivalent_before), (dose_after, equivalent_after) = flight_dose(uncorrected), flight_dose(corrected)
+    event = in_sections(corrected, sections, "dose_event")
+    share = corrected.dose_equivalent_rate[event].sum() * HOURS_PER_ROW / equivalent_after * 100
+    return (
+        f"The correction changes the dose of the flight from {dose_before:.3f} to {dose_after:.3f} µGy and its dose "
+        f"equivalent from {equivalent_before:.2f} to {equivalent_after:.2f} µSv. The dose event holds {share:.0f} % "
+        "of the corrected dose equivalent."
     )
 
 
@@ -95,42 +100,47 @@ def shade(axes, sections, faults):
             axes.axvspan(first - HALF_ROW, last + HALF_ROW, linewidth=0, **FAULTS[fault][1])
 
 
+def fault_patches(faults):
+    return [Patch(label=FAULTS[fault][0], **FAULTS[fault][1]) for fault in faults]
+
+
 def draw_routes(axes, uncorrected, corrected, sections):
     removed = corrected_by(corrected, "zero_fix_removed")
     axes.plot(
         np.where(removed, np.nan, uncorrected.longitude),
         np.where(removed, np.nan, uncorrected.latitude),
-        color=AXIS,
+        color=RAW_COLOR,
         linewidth=4,
         transform=ccrs.PlateCarree(),
         label="uncorrected route",
     )
+    fast = in_sections(corrected, sections, "speed")
+    fast_or_next_to_it = np.convolve(fast, np.ones(3), "same") > 0
     axes.plot(
-        corrected.longitude,
-        corrected.latitude,
-        color=DOSE_COLOR,
-        linewidth=1.4,
+        np.where(fast, np.nan, corrected.longitude),
+        np.where(fast, np.nan, corrected.latitude),
+        color=INK,
+        linewidth=1.2,
         transform=ccrs.PlateCarree(),
         label="corrected route",
     )
-    fast = in_sections(corrected, sections, "speed")
     axes.plot(
-        np.where(fast, corrected.longitude, np.nan),
-        np.where(fast, corrected.latitude, np.nan),
+        np.where(fast_or_next_to_it, corrected.longitude, np.nan),
+        np.where(fast_or_next_to_it, corrected.latitude, np.nan),
         color=INK,
-        linewidth=1.4,
+        linewidth=1.2,
         linestyle=":",
         transform=ccrs.PlateCarree(),
-        label=f"faster than {SPEED_LIMIT_KMH} km/h",
+        label=f"corrected route, faster than {SPEED_LIMIT_KMH} km/h",
     )
     filled = corrected_by(corrected, "position_filled")
     axes.scatter(
         corrected.longitude[filled],
         corrected.latitude[filled],
         s=12,
-        color=FILLED_COLOR,
+        color=PAPER,
         edgecolors=INK,
-        linewidths=0.2,
+        linewidths=0.4,
         transform=ccrs.PlateCarree(),
         zorder=4,
         label="filled position, no GPS fix",
@@ -144,14 +154,15 @@ def label_point(axes, table, index, text, **placement):
 
 
 def plot_route_map(figure, place, uncorrected, corrected, sections, zoom):
-    kept = ~corrected_by(corrected, "zero_fix_removed")
+    removed = corrected_by(corrected, "zero_fix_removed")
     axes = base_map(
         figure,
         place,
-        np.concatenate([uncorrected.longitude[kept], corrected.longitude]),
-        np.concatenate([uncorrected.latitude[kept], corrected.latitude]),
+        np.concatenate([uncorrected.longitude[~removed], corrected.longitude]),
+        np.concatenate([uncorrected.latitude[~removed], corrected.latitude]),
         MAP_MARGIN,
     )
+    axes.set_anchor("N")
     draw_routes(axes, uncorrected, corrected, sections)
     for index in first_and_last_fix(corrected):
         label_point(axes, corrected, index, clock(corrected.time[index]), xytext=(6, -4), va="top")
@@ -163,8 +174,16 @@ def plot_route_map(figure, place, uncorrected, corrected, sections, zoom):
         linewidth=0.5,
         transform=ccrs.PlateCarree(),
     )
-    axes.set_title("GPS route before and after the correction")
-    return axes.get_legend_handles_labels()[0]
+    off_map = ", ".join(
+        f"{uncorrected.latitude[index]:g}°, {uncorrected.longitude[index]:g}° at {clock(uncorrected.time[index])}"
+        for index in np.flatnonzero(removed)
+    )
+    handles = axes.get_legend_handles_labels()[0] + [
+        Line2D(
+            [], [], color=QUIET_INK, marker="x", linestyle="none", label=f"removed zero fix, off the map:\n{off_map}"
+        ),
+    ]
+    panel(axes, "a", "GPS route before and after the correction", handles=handles, ncols=2)
 
 
 def longitude_text(longitude):
@@ -180,6 +199,7 @@ def plot_flip_map(figure, place, uncorrected, corrected, sections):
         np.concatenate([uncorrected.latitude[flipped], corrected.latitude[flipped]]),
         ZOOM_MARGIN,
     )
+    axes.set_anchor("N")
     draw_routes(axes, uncorrected, corrected, sections)
     start = np.flatnonzero(flipped)[0]
     before = label_point(
@@ -202,9 +222,7 @@ def plot_flip_map(figure, place, uncorrected, corrected, sections):
         va="top",
     )
     axes.annotate("", after, xytext=before, arrowprops={"arrowstyle": "->", "color": QUIET_INK, "shrinkB": 4})
-    axes.set_title(
-        "Zoom on the start (box on the map above): longitudes\neast of Greenwich were written as west", fontsize=10
-    )
+    panel(axes, "b", "Zoom on the start of the flight, the box in (a)", handles=[])
     return axes.get_extent(ccrs.PlateCarree())
 
 
@@ -217,18 +235,15 @@ def plot_rates(axes, uncorrected, corrected, sections):
         Line2D([], [], color=QUIET_INK, linewidth=1.1, label="corrected"),
         Line2D([], [], color=QUIET_INK, linewidth=3.5, alpha=0.3, label="uncorrected"),
     ]
-    axes.set(
-        title="Dose rate and dose equivalent rate over time",
-        ylabel="rate [µGy/h or µSv/h], log scale",
-        yscale="log",
-    )
+    axes.set(ylabel="rate [µGy/h or µSv/h], log scale", yscale="log")
     axes.yaxis.set_major_locator(LogLocator(subs=(1, 2, 5)))
     axes.yaxis.set_major_formatter("{x:g}")
-    axes.legend(handles=handles, loc="upper right", ncols=2, **WHITE_BOX)
+    panel(axes, "c", "Dose rate and dose equivalent rate over time", handles=handles + fault_patches(FAULTS), ncols=5)
 
 
 def plot_change(axes, uncorrected, corrected, sections):
-    shade(axes, sections, ("voltage", "temperature"))
+    faults = ("voltage", "temperature")
+    shade(axes, sections, faults)
     axes.axhline(0, color=AXIS, linewidth=0.8)
     changes = np.array([percent_change(getattr(corrected, name), getattr(uncorrected, name)) for name, _, _ in RATES])
     for change, (_, color, label) in zip(changes, RATES):
@@ -238,18 +253,20 @@ def plot_change(axes, uncorrected, corrected, sections):
         axes.annotate(
             f"{changes.flat[extreme]:+.1f} % at {clock(corrected.time[row])}",
             (mdates.date2num(corrected.time[row]), changes.flat[extreme]),
-            xytext=(14, 0),
+            xytext=(10, 3),
             textcoords="offset points",
-            va="center",
+            va="bottom",
             color=QUIET_INK,
-            fontsize=8,
+            fontsize=SMALL_SIZE,
+            bbox=HALO,
         )
     axes.margins(y=0.12)
-    axes.set(title="Change made by the correction: (corrected / uncorrected − 1) × 100", ylabel="change [%]")
-    axes.legend(loc="upper right")
+    axes.set_ylabel("change [%]")
+    handles = axes.get_legend_handles_labels()[0] + fault_patches(faults)
+    panel(axes, "d", "Change made by the correction: (corrected / uncorrected − 1) × 100", handles=handles, ncols=4)
 
 
-def plot_with_normal_band(axes, time, values, band, color, label, unit, on_top):
+def plot_with_normal_band(axes, time, values, band, color, linestyle, label, unit, on_top):
     normal = np.median(values)
     off_scale = np.abs(values - normal) > OFF_SCALE_BANDS * band
     low = min(values[~off_scale].min(), normal - band)
@@ -259,18 +276,11 @@ def plot_with_normal_band(axes, time, values, band, color, label, unit, on_top):
     axes.set_ylim(low - margin - span * on_top, high + margin + span * (not on_top))
     axes.set_yticks([tick for tick in MaxNLocator(4).tick_values(low, high) if low <= tick <= high])
     axes.spines["left" if on_top else "right"].set_bounds(low, high)
-    for edge in (normal - band, normal + band):
-        axes.axhline(edge, color=color, linewidth=0.8, linestyle="--")
-    axes.text(
-        0.01,
-        normal + band,
-        f"normal range: median ± {band:g} {unit}",
-        transform=axes.get_yaxis_transform(),
-        va="bottom",
-        color=color,
-        fontsize=8,
+    axes.plot(time, np.where(off_scale, np.nan, values), color=color, linewidth=1.1, linestyle=linestyle, label=label)
+    axes.axhline(normal - band, color=color, linewidth=0.8, linestyle="--")
+    axes.axhline(
+        normal + band, color=color, linewidth=0.8, linestyle="--", label=f"normal range: median ± {band:g} {unit}"
     )
-    axes.plot(time, np.where(off_scale, np.nan, values), color=color, linewidth=1.1)
     for when, value in zip(time[off_scale], values[off_scale]):
         edge, marker = (high + margin, "^") if value > normal else (low - margin, "v")
         axes.plot(when, edge, marker=marker, color=color)
@@ -281,7 +291,8 @@ def plot_with_normal_band(axes, time, values, band, color, label, unit, on_top):
             textcoords="offset points",
             va="center",
             color=QUIET_INK,
-            fontsize=8,
+            fontsize=SMALL_SIZE,
+            bbox=HALO,
         )
     axes.set_ylabel(f"{label} [{unit}]", color=color)
     axes.yaxis.label.set_y(0.75 if on_top else 0.25)
@@ -289,35 +300,41 @@ def plot_with_normal_band(axes, time, values, band, color, label, unit, on_top):
 
 
 def plot_detector(axes, table, sections):
-    shade(axes, sections, ("voltage", "temperature", "temperature_constant", "voltage_constant"))
+    faults = ("voltage", "temperature", "temperature_constant", "voltage_constant")
+    shade(axes, sections, faults)
     temperature = axes.twinx()
     temperature.spines.right.set_visible(True)
-    plot_with_normal_band(axes, table.time, table.high_voltage, VOLTAGE_BAND, VOLTAGE_COLOR, "high voltage", "V", True)
     plot_with_normal_band(
-        temperature, table.time, table.temperature, TEMPERATURE_BAND, TEMPERATURE_COLOR, "temperature", "°C", False
+        axes, table.time, table.high_voltage, VOLTAGE_BAND, VOLTAGE_COLOR, "-", "high voltage", "V", True
     )
-    axes.set_title("High voltage and temperature of the detector")
+    plot_with_normal_band(
+        temperature,
+        table.time,
+        table.temperature,
+        TEMPERATURE_BAND,
+        TEMPERATURE_COLOR,
+        "-.",
+        "temperature",
+        "°C",
+        False,
+    )
+    handles = axes.get_legend_handles_labels()[0] + temperature.get_legend_handles_labels()[0] + fault_patches(faults)
+    panel(axes, "e", "High voltage and temperature of the detector", handles=handles, ncols=4)
 
 
 def plot_comparison(uncorrected, corrected, sections, names, path):
-    figure = Figure(figsize=(16, 9), layout="constrained")
-    left, right = figure.add_gridspec(1, 2, width_ratios=(1, 1.15))
-    maps = left.subgridspec(2, 2, height_ratios=(2.6, 1), width_ratios=(1.3, 1))
+    figure = frame(
+        16,
+        9,
+        f"Uncorrected {names[0]} against corrected {names[1]}, {corrected.time[0].item():%d %b %Y}",
+        f"{SENTENCE} {ledger(uncorrected, corrected, sections)}",
+        ", ".join(names),
+    )
+    left, right = figure.add_gridspec(1, 2, width_ratios=(1, 1.9))
+    maps = left.subgridspec(2, 1, height_ratios=(1, 1))
     times = right.subgridspec(3, 1, height_ratios=(3, 2, 2))
-    zoom = plot_flip_map(figure, maps[1, 0], uncorrected, corrected, sections)
-    handles = plot_route_map(figure, maps[0, :], uncorrected, corrected, sections, zoom)
-    off_map = ", ".join(
-        f"{uncorrected.latitude[index]:g}°, {uncorrected.longitude[index]:g}° at {clock(uncorrected.time[index])}"
-        for index in np.flatnonzero(corrected_by(corrected, "zero_fix_removed"))
-    )
-    handles.append(
-        Line2D(
-            [], [], color=QUIET_INK, marker="x", linestyle="none", label=f"removed zero fix, off the map:\n{off_map}"
-        )
-    )
-    key = figure.add_subplot(maps[1, 1])
-    key.axis("off")
-    key.legend(handles=handles, loc="center left")
+    zoom = plot_flip_map(figure, maps[1], uncorrected, corrected, sections)
+    plot_route_map(figure, maps[0], uncorrected, corrected, sections, zoom)
     rates = figure.add_subplot(times[0])
     change = figure.add_subplot(times[1], sharex=rates)
     detector = figure.add_subplot(times[2], sharex=rates)
@@ -325,22 +342,8 @@ def plot_comparison(uncorrected, corrected, sections, names, path):
     plot_change(change, uncorrected, corrected, sections)
     plot_detector(detector, uncorrected, sections)
     for axes in (rates, change, detector):
-        axes.grid()
-    for axes in (rates, change):
-        axes.tick_params(labelbottom=False)
-    locator = mdates.AutoDateLocator()
-    detector.xaxis.set_major_locator(locator)
-    detector.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
-    detector.set_xlabel("time [UTC]")
-    figure.legend(
-        handles=[Patch(label=label, **style) for label, style in FAULTS.values()],
-        loc="outside upper right",
-        ncols=len(FAULTS),
-    )
-    figure.suptitle(
-        f"Uncorrected {names[0]} vs corrected {names[1]}, {corrected.time[0].item():%d %b %Y}", x=0.01, ha="left"
-    )
-    figure.savefig(path)
+        time_axis(axes, "time [UTC]")
+    save(figure, path)
 
 
 def main():
@@ -355,7 +358,7 @@ def main():
         read_table(args.uncorrected),
         read_table(args.corrected),
         read_table(args.sections),
-        (args.uncorrected.name, args.corrected.name),
+        (args.uncorrected.name, args.corrected.name, args.sections.name),
         args.out / f"{args.corrected.stem}_comparison.png",
     )
 
