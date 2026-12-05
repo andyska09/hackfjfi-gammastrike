@@ -61,9 +61,6 @@ follow under `# TODOS`, and the ideas from the branches of the team under `# FRO
    the cumulative high-LET dose of 0.298 µGy. Both numbers are read from the figures. The burst is probably
    not radiation: its largest data row holds 57,482 events, and the other detector on the flight counts 549
    events in the data row that pairs with it.
-2. **The two cumulative doses differ, with no word why.** The dose as written ends at 4.6 µGy, and the dose
-   from the spectra at 3.6 µGy, about a fifth lower. The detector adds dose below 10 keV/µm, and we do not
-   know its rule (to-do 7). The figure does not say so.
 
 # TODOS
 
