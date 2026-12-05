@@ -11,8 +11,11 @@ These are the words that we use, each with one meaning. The
 | ambient dose equivalent $H^*(10)$ | dose equivalent at 10 mm depth in a standard ball of tissue. Instruments and models give it | Sv |
 | anode | the thin wire in the centre of the TEPC. It collects the electrons | |
 | avalanche | the chain in which each electron near the anode frees more electrons | |
+| binary file | the file that the Hawk writes during a run: a list of records | |
 | calibration | the map from channel numbers to lineal energy | |
 | channel | one bin of an MCA | |
+| checksum | a number in a record: the sum of its other bytes. A reader adds the bytes again to see if the record is whole | |
+| clock shift | the time that we add to the clock of one detector, so that it shows the time of another detector | s |
 | correction | a change of a data row that undoes a fault | |
 | cumulative dose | the sum of all dose up to a time | Gy |
 | cutoff rigidity | the lowest rigidity that a particle needs to reach a place through Earth's magnetic field | GV |
@@ -37,8 +40,9 @@ These are the words that we use, each with one meaning. The
 | GPS fix | one position that the GPS measured: latitude, longitude and altitude at one time. A data row holds one fix or none | |
 | GPS gap | data rows in a row without a GPS fix | |
 | gray (Gy) | the unit of absorbed dose: 1 J/kg | |
+| high-LET dose | the dose of the events above 25.6 keV/µm, the upper end of the hi-gain | Gy |
 | great circle | the shortest path between two points on a sphere | |
-| hi-gain, lo-gain | the two MCAs of the Hawk: 256 bins of 0.1 keV/µm, and 1024 bins of 1.5 keV/µm | |
+| hi-gain, lo-gain | the two MCAs of the Hawk: 256 bins of 0.1 keV/µm, and 1024 bins of 1.5 keV/µm. Before version 2.0, a lo-gain bin is 1.0 keV/µm wide | |
 | high voltage (HV) | the voltage on the anode | V |
 | ion | an atom or molecule that has lost or gained an electron | |
 | ionizing radiation | particles or photons that can make ions | |
@@ -55,6 +59,7 @@ These are the words that we use, each with one meaning. The
 | Poisson noise | the random spread of a count: about $\sqrt{N}$ for $N$ events | |
 | proportional counter | a gas counter whose pulse size is in proportion to the energy | |
 | quality factor $Q$ | a weight for harm, as a function of LET (ICRP 60) | |
+| record | one piece of a binary file: a type, a length, a checksum and a payload | |
 | rank correlation $\rho$ | Spearman's number from −1 to 1 for how well one quantity rises with another. It uses only the order of the values: 1 means that the two orders are the same | |
 | section | a run of data rows in a row that share one fault, or that belong to the dose event | |
 | setpoint | the high voltage that the detector tries to hold. The text table names it in its header | V |
@@ -64,7 +69,9 @@ These are the words that we use, each with one meaning. The
 | solar modulation | the drop of GCR when the Sun is active | |
 | spectrum | a histogram of events over lineal energy | |
 | TEPC | tissue-equivalent proportional counter | |
+| text table | the text that the manufacturer's first program prints from a binary file: a header, then one data row per minute | |
 | tissue-equivalent | made of nearly the same atoms as tissue, like A-150 plastic and TE gas | |
 | UTC | the reference time of the world | |
+| version 2.0 | the format of the binary files that the manufacturer's two programs read. The Hawk before it writes another type of spectrum record | |
 | west flag | the fault in which the detector wrote east longitudes as west | |
 | zero fix | a GPS fix at latitude 0°, longitude 0° and altitude 0 m: a fix that the GPS did not really measure | |
