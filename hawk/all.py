@@ -1,9 +1,8 @@
 """Rebuild every result of the five sub-tasks from the raw files, in the order of the sub-tasks, and then the dashboard
-of the results. Stop at the first step that fails. Without DOSBox-X on the PATH, skip the DOS programs of sub-task 4
-and go on."""
+of the results. Stop at the first step that fails. Without DOSBox-X on the PATH, our own decoder stands in for the DOS
+programs of sub-task 4."""
 
 import argparse
-import shutil
 from functools import partial
 from pathlib import Path
 
@@ -56,7 +55,7 @@ def plot_calibration_spectra(spectra, out):
     plot_spectra(read_spectra(spectra), spectra.name, out / f"{spectra.stem}.html")
 
 
-def steps(root, have_dosbox):
+def steps(root):
     """Return the list of (label, function) steps, in the order of the sub-tasks."""
     conversion, plots, corrections = root / "1_conversion", root / "2_plots", root / "3_corrections"
     dos_programs, decoded = root / "4_dos_programs", root / "5_decoder"
@@ -80,7 +79,6 @@ def steps(root, have_dosbox):
         *[
             (f"4 run the DOS programs on {name}", partial(dos.process, ASSIGNMENT / name, dos_programs))
             for name in DOS_BINARIES
-            if have_dosbox
         ],
         *[(f"5 decode {name}", partial(decoder.process, ASSIGNMENT / name, decoded)) for name in DECODER_BINARIES],
         ("5 compare the two detectors E0001011 and D2103241", partial(compare, decoded, "E0001011", "D2103241")),
@@ -99,17 +97,12 @@ def run(listed_steps):
 
 
 def main():
-    """Read the command line, check for DOSBox-X and run all the steps."""
+    """Read the command line and run all the steps."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "root", type=Path, nargs="?", default=RESULTS, help="the folder for the results, by default results/"
     )
-    root = parser.parse_args().root
-    # The DOS programs need DOSBox-X, so skip them without it
-    have_dosbox = shutil.which("dosbox-x") is not None
-    if not have_dosbox:
-        print(f"{dos.NO_DOSBOX} Skipped: the DOS programs of sub-task 4, in {root / '4_dos_programs'}.")
-    run(steps(root, have_dosbox))
+    run(steps(parser.parse_args().root))
 
 
 if __name__ == "__main__":

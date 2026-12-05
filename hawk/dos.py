@@ -23,7 +23,9 @@ from hawk.analysis.spectrum import (
 )
 from hawk.figures.dos_plots import plot_dose_and_spectrum
 from hawk.formats.binary import SPECTRUM, read, unpack
-from hawk.formats.spect2 import WHOLE_FILE
+from hawk.formats.hwk2dat import table as text_of_the_table
+from hawk.formats.spect2 import TABLE, WHOLE_FILE
+from hawk.formats.spect2 import spectra as text_of_the_spectra
 from hawk.formats.table import (
     ASSIGNMENT,
     cumulative_dose,
@@ -39,7 +41,8 @@ DOSBOX_FLAGS = ("-silent", "-nopromptfolder", "-defaultconf", "-nolog")
 NO_WINDOW = {"SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy"}
 TIME_LIMIT_S = 180
 NO_DOSBOX = (
-    "DOSBox-X runs the DOS programs, and it is not installed. macOS: brew install dosbox-x. "
+    "DOSBox-X is not installed, so our own decoder writes the outputs of HWK2DAT.EXE and SPECT2.EXE. "
+    "To run the DOS programs themselves, install DOSBox-X. macOS: brew install dosbox-x. "
     "Debian or Ubuntu: sudo apt install dosbox-x. Other Linux: flatpak install flathub com.dosbox_x.DOSBox-X. "
     "Windows: winget search DOSBox-X, then winget install it, and put dosbox-x on the PATH."
 )
@@ -57,11 +60,20 @@ class Part(NamedTuple):
     merged: Spectrum
 
 
+def run_our_decoder(binary, table, spectra):
+    """Write the outputs of both DOS programs with our own decoder, to the given files."""
+    records = read(binary)
+    table.write_bytes(text_of_the_table(records, binary.name.encode()))
+    spectra.write_bytes(text_of_the_spectra(records, binary.name, TABLE, *WHOLE_FILE.upper().split()))
+
+
 def run_dos_programs(binary, table, spectra):
-    """Run both DOS programs in DOSBox-X and copy their outputs to the given files."""
+    """Run both DOS programs in DOSBox-X, or our decoder without it, and write their outputs to the given files."""
     dosbox = shutil.which("dosbox-x")
     if dosbox is None:
-        raise SystemExit(NO_DOSBOX)
+        print(NO_DOSBOX)
+        run_our_decoder(binary, table, spectra)
+        return
     # DOS programs need a short plain folder, so work in a temporary one
     with tempfile.TemporaryDirectory() as work:
         for program in PROGRAMS:
