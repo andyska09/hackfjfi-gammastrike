@@ -77,20 +77,31 @@ def describe(values):
     return "   |   ".join(parts) or "always empty"
 
 
-def summary(table):
-    rows = data_rows(table)
-    lines = [f"{len(rows)} data rows in {table}", "", f"{'#':>2}  {'field':<22} {'filled':>6}  values"]
-    for index, name in enumerate(FIELDS):
+def fields_and_rows(path):
+    lines = Path(path).read_text(encoding="utf-8").splitlines()
+    if not lines[0].startswith("#"):
+        return FIELDS, data_rows(path)
+    rows = [line.split(", ") for line in lines if not line.startswith("#")]
+    return lines[0].removeprefix("# ").split(", "), [["" if value == "nan" else value for value in row] for row in rows]
+
+
+def summary(path):
+    fields, rows = fields_and_rows(path)
+    width = max(len(name) for name in fields)
+    lines = [f"{len(rows)} data rows in {path}", "", f"{'#':>2}  {'field':<{width}} {'filled':>6}  values"]
+    for index, name in enumerate(fields):
         values = [row[index].strip() for row in rows]
         filled = sum(1 for value in values if value)
-        lines.append(f"{index:>2}  {name:<22} {filled:>6}  {describe(values)}")
+        lines.append(f"{index:>2}  {name:<{width}} {filled:>6}  {describe(values)}")
     return "\n".join(lines)
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Print a summary of each field of a text table of HWK2DAT.EXE.")
-    parser.add_argument("table", type=Path, help="the text table, for example assignments/2/task1")
-    print(summary(parser.parse_args().table))
+    parser = argparse.ArgumentParser(
+        description="Print a summary of each field of a text table of HWK2DAT.EXE or of a .dat file."
+    )
+    parser.add_argument("path", type=Path, help="the file, for example assignments/2/task1 or results/task1.dat")
+    print(summary(parser.parse_args().path))
 
 
 if __name__ == "__main__":

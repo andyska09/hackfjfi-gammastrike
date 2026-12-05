@@ -3,7 +3,13 @@ name = "gammastrike"
 version = "0.1.0"
 description = "Our HackFJFI 2026 entry"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "cartopy>=0.26.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "plotly>=7.2.0",
+    "scipy>=1.18.1",
+]
 
 [tool.black]
 line-length = 120
@@ -13,5 +19,6 @@ pythonpath = ["."]
 
 [dependency-groups]
 dev = [
+    "black>=26.10.1",
     "pytest>=9.2.0",
 ]
