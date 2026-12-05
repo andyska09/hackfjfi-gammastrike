@@ -7,6 +7,7 @@ from hawk.table import COLUMNS, convert, dat_line, data_rows, record
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TASK1 = ROOT / "assignments" / "2" / "task1"
 EXAMPLE = ROOT / "assignments" / "2" / "example.dat"
+HWK2DAT_TABLE = ROOT / "results" / "4_dos_programs" / "E1906211.hw2"
 HIGH_VOLTAGE_UNIT, DOSE, DOSE_EQUIVALENT, Q = 4, 24, 28, 30
 
 
@@ -50,6 +51,12 @@ def test_full_line_adds_the_other_values_of_the_detector():
         "2005-01-20T07:02:28, 69.245619, -42.191369, 10973, 2.89620, 61.98000, "
         "-730, 1.1, 25, OkGPS, 804, 99, 0.16104, 21.41, 1.00006"
     )
+
+
+def test_reads_a_table_as_hwk2dat_prints_it_and_leaves_out_its_unfinished_last_row():
+    rows = data_rows(HWK2DAT_TABLE)
+    assert len(rows) == 8
+    assert dat_line(record(rows[0])) == "2019-06-21T12:23:51, nan, nan, nan, 4014.60000, 11862.00000"
 
 
 def test_unknown_unit_stops_the_conversion():

@@ -17,6 +17,7 @@ These are the words that we use, each with one meaning. The
 | cumulative dose | the sum of all dose up to a time | Gy |
 | cutoff rigidity | the lowest rigidity that a particle needs to reach a place through Earth's magnetic field | GV |
 | dead time | the time after a pulse in which the electronics cannot count | s |
+| dead time factor | the number that the detector writes into each data row: the real events divided by the counted events. The dose of the data row does not hold it | |
 | dose equivalent $H$ | dose weighted by the quality factor: $H = Q \cdot D$ | Sv |
 | dose event | the data rows in which the mean quality factor $\bar{Q}$ is above 2 | |
 | dose rate | dose per time | Gy/h |
@@ -41,13 +42,16 @@ These are the words that we use, each with one meaning. The
 | high voltage (HV) | the voltage on the anode | V |
 | ion | an atom or molecule that has lost or gained an electron | |
 | ionizing radiation | particles or photons that can make ions | |
+| join | the lineal energy where the merged spectrum goes from the hi-gain to the lo-gain | keV/µm |
 | LET $L$ | energy that a charged particle leaves per µm of its path | keV/µm |
 | lineal energy $y$ | energy of one event in the site, divided by the mean chord length | keV/µm |
 | MCA | multichannel analyser: it sorts pulses by height into a histogram | |
 | mean chord length $\bar{l}$ | the average length of random straight lines through the site: $2d/3$ for a sphere | µm |
 | mean quality factor $\bar{Q}$ | $H / D$ for a mixed field | |
+| merged spectrum | one spectrum over the whole range of the Hawk, with each event in it once: the hi-gain channels below the join, then the lo-gain channels from the join up | |
 | microdosimetry | the study of energy in tiny volumes, one event at a time | |
 | orthographic map | a map that shows the Earth as you see it from far out in space | |
+| overflow channel | the last channel of the hi-gain. It collects each event above the range of the hi-gain | |
 | Poisson noise | the random spread of a count: about $\sqrt{N}$ for $N$ events | |
 | proportional counter | a gas counter whose pulse size is in proportion to the energy | |
 | quality factor $Q$ | a weight for harm, as a function of LET (ICRP 60) | |

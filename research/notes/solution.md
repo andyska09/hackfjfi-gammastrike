@@ -31,15 +31,18 @@ The full form has nine more columns:
 | gamma counts | 1/min | the events below the gamma cutoff |
 | gamma dose rate $\dot D_\gamma$ | µGy/h | $\dot D_\gamma = D_\gamma / t$ |
 | quality factor | | the mean quality factor that the detector wrote |
-| dead time correction | | the factor for the dead time that the detector wrote |
+| dead time correction | | the dead time factor that the detector wrote |
 
 | symbol | meaning | value |
 |:--|:--|:--|
-| $D$ | the dose of the data row, in the unit of that row: nGy or µGy | |
-| $D_\gamma$ | the gamma dose of the data row, in the unit of that row: nGy or µGy | |
-| $H$ | the dose equivalent of the data row, in the unit of that row: nSv or µSv | |
+| $D$ | the dose of the data row, in the unit of that row: pGy, nGy, µGy or mGy | |
+| $D_\gamma$ | the gamma dose of the data row, in the unit of that row: pGy, nGy, µGy or mGy | |
+| $H$ | the dose equivalent of the data row, in the unit of that row: pSv, nSv, µSv or mSv | |
 | $t$ | the time that one data row covers | 1 min |
 
+- A data row starts with a time, with or without a comma before it, and holds each value up to the
+  dead time correction.
+- The values from the dose on count without the empty fields between them.
 - A data row without a GPS fix gets missing values for latitude, longitude and altitude.
 - Each output number keeps every digit of the text table.
 - The conversion stops at a data row that has a unit other than V, µA, °C, m and the units
@@ -223,3 +226,75 @@ temperatures.
 - Both panels also show the reference spectrum at all times: the spectrum whose alpha peak
   lies nearest to 129 keV/µm.
 - The title gives the shift of the alpha peak.
+
+## Binary file to cumulative dose and merged spectrum
+
+The input is a binary file of the Hawk. The output has four parts:
+
+- the text table and the spectra of the hi-gain and of the lo-gain, as the manufacturer's two programs
+  print them;
+- the cumulative dose over time;
+- the merged spectrum;
+- one figure.
+
+1. The manufacturer's two programs run in a DOS emulator, on a copy of the binary file. The first program
+   prints the text table. The second program adds up the spectra of all data rows from 1 January of the
+   year 00 to 31 December of the year 99. It prints the number and the counts of each channel of the
+   hi-gain and of the lo-gain.
+2. The first section reads the data rows of the text table.
+3. Each data row adds its dose and its dose equivalent to the cumulative dose: once as the detector wrote
+   them, and once times its dead time factor.
+4. The merged spectrum takes the hi-gain channels below the join, then the lo-gain channels from the join
+   up.
+
+The cumulative dose has one line per data row:
+
+| column | unit | value |
+|:--|:--|:--|
+| time | clock of the detector | the date and the time of data row $j$ |
+| cumulative dose | µGy | $\sum_{i \le j} D_i$ |
+| cumulative dose equivalent | µSv | $\sum_{i \le j} H_i$ |
+| cumulative dose with the dead time factor | µGy | $\sum_{i \le j} F_i\,D_i$ |
+| cumulative dose equivalent with the dead time factor | µSv | $\sum_{i \le j} F_i\,H_i$ |
+
+The merged spectrum has one line per channel:
+
+| column | unit | value |
+|:--|:--|:--|
+| lower edge | keV/µm | $\delta\,q$ |
+| width | keV/µm | $\delta$ |
+| counts | | the counts $n$ of the channel, as the second program prints them |
+
+The figure has four panels:
+
+| panel | content |
+|:--|:--|
+| cumulative dose | the four sums of the cumulative dose over time, on one axis |
+| high voltage | the high voltage over time, with the two edges of its normal range: the setpoint $\pm\,b_U$ |
+| spectra | the merged spectrum in counts per keV/µm, $n / \delta$, on two logarithmic axes. The hi-gain and the lo-gain lie behind it, each with all its channels. A line marks the join. A label gives the counts of the last hi-gain channel |
+| dose distribution | $y\,d(y)$ of each channel of the merged spectrum, on a logarithmic axis of $y$ |
+
+$$
+y\,d(y) = \frac{y^2\,n}{\delta \sum_r y_r\,n_r}, \qquad y = \delta\,q + \frac{\delta}{2}
+$$
+
+| symbol | meaning | value | source |
+|:--|:--|:--|:--|
+| $D_i$, $H_i$ | the dose and the dose equivalent of data row $i$ | | |
+| $F_i$ | the dead time factor of data row $i$ | | |
+| $q$ | the number of a channel in its MCA, from 0 | | |
+| $\delta$ | the width of a channel | 0.1 keV/µm in the hi-gain, 1.5 keV/µm in the lo-gain | [Meier et al. 2016](../papers/bibliography_index.md) |
+| $y_J$ | the join | 22.5 keV/µm | ours |
+| $y_\gamma$ | the gamma cutoff | 10 keV/µm | the header of the text table |
+| $y$ | the lineal energy in the middle of a channel | | |
+| $r$ | each channel of the merged spectrum | | |
+
+- The conversion stops if the number of spectra that the second program added up is not the number of data
+  rows.
+- The two time panels share one time axis. A band marks each run of data rows with
+  $\lvert \Delta U \rvert > b_U$, from 30 s before its first time to 30 s after its last time.
+- The spectra panel and the dose distribution panel share one axis of lineal energy. It starts at
+  0.1 keV/µm.
+- The title gives the name of the binary file and the date of its first data row.
+- Check: the counts of the merged spectrum sum to the total counts of all data rows, within 0.2 %.
+- Check: the counts of the merged spectrum below $y_\gamma$ sum to the gamma counts of all data rows.

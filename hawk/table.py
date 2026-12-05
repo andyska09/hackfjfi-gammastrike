@@ -14,13 +14,13 @@ TIME, DATE = 0, 1
 HIGH_VOLTAGE, HIGH_VOLTAGE_UNIT, HV_CURRENT, HV_CURRENT_UNIT, TEMPERATURE, TEMPERATURE_UNIT, GPS_STATUS = range(3, 10)
 LATITUDE, NORTH_SOUTH, LONGITUDE, EAST_WEST, ALTITUDE, ALTITUDE_UNIT = range(13, 19)
 TOTAL_COUNTS, GAMMA_COUNTS = 20, 21
-DOSE, DOSE_UNIT, GAMMA_DOSE, GAMMA_DOSE_UNIT = range(24, 28)
-DOSE_EQUIVALENT, DOSE_EQUIVALENT_UNIT, QUALITY_FACTOR, DEAD_TIME_CORRECTION = range(28, 32)
+DOSE, DOSE_UNIT, GAMMA_DOSE, GAMMA_DOSE_UNIT = range(22, 26)
+DOSE_EQUIVALENT, DOSE_EQUIVALENT_UNIT, QUALITY_FACTOR, DEAD_TIME_CORRECTION = range(26, 30)
 
 SIGN = {"N": 1, "S": -1, "E": 1, "W": -1}
 VOLT, MICROAMPERE, CELSIUS, METRE = {"V": 1.0}, {"uA": 1.0}, {"C": 1.0}, {"m": 1.0}
-MICROGRAY = {"nGy": 1e-3, "µGy": 1.0}
-MICROSIEVERT = {"nSv": 1e-3, "µSv": 1.0}
+MICROGRAY = {"pG": 1e-6, "nG": 1e-3, "uG": 1.0, "mG": 1e3, "nGy": 1e-3, "µGy": 1.0}
+MICROSIEVERT = {"pS": 1e-6, "nS": 1e-3, "uS": 1.0, "mS": 1e3, "nSv": 1e-3, "µSv": 1.0}
 
 COLUMNS = (
     ("time [UTC]", "time", "%Y-%m-%dT%H:%M:%S"),
@@ -65,7 +65,12 @@ class Record:
 
 def data_rows(path):
     lines = Path(path).read_text(encoding="utf-8").splitlines()
-    return [line.split(",") for line in lines if line[:1].isdigit()]
+    rows = [[field.strip() for field in line.lstrip(", ").split(",")] for line in lines]
+    return [row for row in rows if row[0][:1].isdigit() and len(row) > DEAD_TIME_CORRECTION]
+
+
+def without_empty_fields_from_the_dose_on(row):
+    return row[:DOSE] + [field for field in row[DOSE:] if field]
 
 
 def high_voltage_setpoint(path):
@@ -82,6 +87,7 @@ def in_unit(row, value, unit, factors):
 
 
 def record(row):
+    row = without_empty_fields_from_the_dose_on(row)
     has_fix = bool(row[LATITUDE])
     return Record(
         time=datetime.strptime(f"{row[DATE]} {row[TIME]}", "%d%b%y %H:%M:%S"),

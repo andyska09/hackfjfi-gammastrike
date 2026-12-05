@@ -19,7 +19,7 @@ so the binary files say nothing about its faults. The first probes of the data a
 | S1: `task1` → `.dat` | in every row, H / D equals the Q that the detector wrote |
 | S2: the map, the dose rate and the dose equivalent rate over time (first draft done) | the dose rate follows the altitude |
 | S3: faults in `task1` and their corrections | real GPS fixes that we hide and fill again, the straight line through the positions of the alpha peak, and a fault that we plant into clean rows of `task1` |
-| S4: `E1906211.222` through the DOS programs | the alpha peak sits at 129 keV/µm |
+| S4: `E1906211.222` through the DOS programs | the merged spectrum holds the total counts and the gamma counts that the detector wrote |
 | S5: our own decoder for the binary files | the S4 outputs, value for value |
 
 ## S2: plots
@@ -33,15 +33,16 @@ so the binary files say nothing about its faults. The first probes of the data a
 
 ## S4: the DOS programs in DOSBox-X
 
-- Ondřej installs DOSBox-X first: `brew install dosbox-x`.
-- Run both programs on all three binary files. Keep the outputs in `results/4_dos_programs/`: they are the
-  reference for S5. Give `SPECT2.EXE` the times of the first and the last row of the
-  `HWK2DAT.EXE` table as its start and end.
-- Cumulative dose: read the `HWK2DAT.EXE` table with the S1 reader, and sum the dose over
-  time. The S1 reader must read the tables of all three files.
-- Spectrum: merge the two spectra of `SPECT2.EXE`: hi-gain below 25.6 keV/µm, lo-gain from
-  25.6 keV/µm up. The merged spectrum has no peak at 25.6 keV/µm.
-- Ask Ondřej at the start: one `.dat` file with two tables, or two files.
+**Status:** built for `E1906211.222`. `hawk/dos.py` runs both programs in DOSBox-X and writes the five
+files of `results/4_dos_programs/`. The method is in [solution.md](solution.md).
+
+- The command needs DOSBox-X on the machine: `brew install dosbox-x`.
+- The file has no alpha peak, so the check is a count check.
+- The other two binary files come with S5: their outputs are the reference for S5. In `D2103241.243` the
+  lo-gain sits about 9 keV/µm above the hi-gain, so the join of S4 does not fit it.
+- After S5 and the README: one spectrum before the HV drop at 12:27 and one after it.
+- Open: the plot of $y \cdot d(y)$ shows each channel. Ondřej decides on the real plot if the channels get
+  grouped.
 
 ## S5: our decoder
 
