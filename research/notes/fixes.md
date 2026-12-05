@@ -11,8 +11,6 @@ follow under `# TODOS`, and the ideas from the branches of the team under `# FRO
 2. **The one check proves only three columns.** H / D = Q tests the dose, the dose equivalent and Q. No check
    tests the position, the altitude, the voltage, the temperature or the counts. The guarantor warned about
    this: a value in the wrong column still looks fine.
-3. **The header says `time [UTC]` for every file.** The time is the clock of the detector. For `task1` the
-   date of GLE 69 fits. For another file it can be wrong: the clock of `E0001011.200` is 21 years off.
 
 ## S2: plots
 

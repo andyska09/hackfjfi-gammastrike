@@ -13,6 +13,7 @@ HOURS_PER_ROW = 1 / 60
 TIME, DATE = 0, 1
 HIGH_VOLTAGE, HIGH_VOLTAGE_UNIT, HV_CURRENT, HV_CURRENT_UNIT, TEMPERATURE, TEMPERATURE_UNIT, GPS_STATUS = range(3, 10)
 LATITUDE, NORTH_SOUTH, LONGITUDE, EAST_WEST, ALTITUDE, ALTITUDE_UNIT = range(13, 19)
+GPS_TIME = 11
 TOTAL_COUNTS, GAMMA_COUNTS = 20, 21
 DOSE, DOSE_UNIT, GAMMA_DOSE, GAMMA_DOSE_UNIT = range(22, 26)
 DOSE_EQUIVALENT, DOSE_EQUIVALENT_UNIT, QUALITY_FACTOR, DEAD_TIME_CORRECTION = range(26, 30)
@@ -124,8 +125,16 @@ def record(row):
     )
 
 
-def header(columns, corrected):
-    return "# " + ", ".join([name for name, _, _ in columns] + ["correction"] * corrected)
+def clock_is_utc(rows):
+    pairs = [(row[TIME], row[GPS_TIME]) for row in rows if row[GPS_TIME].count(":") == 2]
+    return bool(pairs) and all(clock == gps_time for clock, gps_time in pairs)
+
+
+def header(columns, corrected, utc=True):
+    names = [name for name, _, _ in columns]
+    if not utc:
+        names[0] = names[0].replace("[UTC]", "[detector clock]")
+    return "# " + ", ".join(names + ["correction"] * corrected)
 
 
 def dat_line(row, columns=SIMPLE_COLUMNS, corrected=False):
@@ -144,14 +153,16 @@ def write(path, lines):
 
 
 def convert(table, dat, full=False, peak_shifts=None):
-    records = [record(row) for row in data_rows(table)]
+    rows = data_rows(table)
+    records = [record(row) for row in rows]
     columns = COLUMNS if full else SIMPLE_COLUMNS
     corrected = peak_shifts is not None
     if corrected:
         sections = correct(records, high_voltage_setpoint(table), *peak_shifts)
         sections_path = Path(dat).with_name(f"{Path(dat).stem}_sections.dat")
         write(sections_path, [SECTIONS_HEADER] + [section_line(section) for section in sections])
-    write(dat, [header(columns, corrected)] + [dat_line(row, columns, corrected) for row in records])
+    lines = [dat_line(row, columns, corrected) for row in records]
+    write(dat, [header(columns, corrected, clock_is_utc(rows))] + lines)
 
 
 def main():

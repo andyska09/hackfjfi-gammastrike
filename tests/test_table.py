@@ -76,3 +76,10 @@ def test_corrected_file_names_the_corrections_of_each_row_and_comes_with_the_lis
     assert corrections["07:03:28"] == "voltage_corrected+temperature_corrected"
     assert sections[0] == "# fault, first [UTC], last [UTC], rows, correction"
     assert "west_flag, 2005-01-20T03:13:20, 2005-01-20T03:47:02, 35, longitude_flipped" in sections
+
+
+def test_the_time_is_utc_only_where_the_gps_time_equals_the_clock(tmp_path):
+    convert(TASK1, tmp_path / "task1.dat")
+    convert(ROOT / "results" / "4_dos_programs" / "E0001011.hw2", tmp_path / "flight.dat")
+    assert (tmp_path / "task1.dat").read_text(encoding="utf-8").startswith("# time [UTC],")
+    assert (tmp_path / "flight.dat").read_text(encoding="utf-8").startswith("# time [detector clock],")
