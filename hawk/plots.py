@@ -379,8 +379,8 @@ def main():
     parser = argparse.ArgumentParser(
         description="Plot the route, the dose rate and the dose equivalent rate of a .dat file."
     )
-    parser.add_argument("dat", type=Path, help="the .dat file, for example results/task1.dat")
-    parser.add_argument("out", type=Path, help="the folder for the figures, for example results")
+    parser.add_argument("dat", type=Path, help="the .dat file, for example results/1_conversion/task1.dat")
+    parser.add_argument("out", type=Path, help="the folder for the figures, for example results/2_plots")
     args = parser.parse_args()
     flight = read_dat(args.dat)
     args.out.mkdir(parents=True, exist_ok=True)

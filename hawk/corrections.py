@@ -40,10 +40,13 @@ def correct(lines):
 
 def main():
     parser = argparse.ArgumentParser(description="Correct the GPS fixes of a .dat file.")
-    parser.add_argument("dat", type=Path, help="the .dat file, for example results/task1.dat")
-    parser.add_argument("out", type=Path, help="the corrected .dat file, for example results/task1_corrected.dat")
+    parser.add_argument("dat", type=Path, help="the .dat file, for example results/1_conversion/task1.dat")
+    parser.add_argument(
+        "out", type=Path, help="the corrected .dat file, for example results/3_corrections/task1_corrected.dat"
+    )
     args = parser.parse_args()
     lines = args.dat.read_text(encoding="utf-8").splitlines()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("\n".join(correct(lines)) + "\n", encoding="utf-8")
 
 

@@ -100,7 +100,9 @@ def main():
     parser = argparse.ArgumentParser(
         description="Print a summary of each field of a text table of HWK2DAT.EXE or of a .dat file."
     )
-    parser.add_argument("path", type=Path, help="the file, for example assignments/2/task1 or results/task1.dat")
+    parser.add_argument(
+        "path", type=Path, help="the file, for example assignments/2/task1 or results/1_conversion/task1.dat"
+    )
     print(summary(parser.parse_args().path))
 
 

@@ -47,7 +47,7 @@ def convert(table, dat):
 def main():
     parser = argparse.ArgumentParser(description="Convert a text table of HWK2DAT.EXE into a .dat file.")
     parser.add_argument("table", type=Path, help="the text table, for example assignments/2/task1")
-    parser.add_argument("dat", type=Path, help="the .dat file to write, for example results/task1.dat")
+    parser.add_argument("dat", type=Path, help="the .dat file to write, for example results/1_conversion/task1.dat")
     args = parser.parse_args()
     convert(args.table, args.dat)
 

@@ -8,6 +8,8 @@ real data. The first probes of the data are in [task_choice.md](literature/task_
 
 - We cannot ask the guarantor. The data answers each open question.
 - One command makes each result in `results/`.
+- `results/` has one folder per task of ASSIGNMENT.md: `1_conversion`, `2_plots`, `3_corrections`,
+  `4_dos_programs`, `5_decoder`.
 
 ## Steps
 
@@ -31,7 +33,7 @@ real data. The first probes of the data are in [task_choice.md](literature/task_
 ## S4: the DOS programs in DOSBox-X
 
 - Ondřej installs DOSBox-X first: `brew install dosbox-x`.
-- Run both programs on all three binary files. Keep the outputs in `results/`: they are the
+- Run both programs on all three binary files. Keep the outputs in `results/4_dos_programs/`: they are the
   reference for S5. Give `SPECT2.EXE` the times of the first and the last row of the
   `HWK2DAT.EXE` table as its start and end.
 - Cumulative dose: read the `HWK2DAT.EXE` table with the S1 reader, and sum the dose over
