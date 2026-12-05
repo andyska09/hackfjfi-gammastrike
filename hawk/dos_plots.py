@@ -12,6 +12,7 @@ from hawk.plots import DOSE_COLOR, DOSE_EQUIVALENT_COLOR, INK, QUIET_INK
 
 HI_GAIN_COLOR, LO_GAIN_COLOR = "#ee7fac", "#008a17"
 LOWEST_LINEAL_ENERGY = 0.1
+BINS_PER_DECADE = 20
 DOSES = (
     (0, 2, DOSE_COLOR, "cumulative dose [µGy]"),
     (1, 3, DOSE_EQUIVALENT_COLOR, "cumulative dose equivalent [µSv]"),
@@ -83,10 +84,20 @@ def plot_spectra(axes, accumulated, merged, join):
     axes.legend(loc="lower left")
 
 
-def plot_dose_distribution(axes, merged):
+def dose_distribution_on_log_bins(merged, per_decade=BINS_PER_DECADE):
     centre = merged.lower_edge + merged.width / 2
-    share = centre**2 * merged.counts / (merged.width * np.sum(centre * merged.counts))
-    axes.stairs(share, edges(merged), baseline=None, color=INK)
+    dose = centre * merged.counts
+    lowest = max(merged.lower_edge[0], LOWEST_LINEAL_ENERGY)
+    decades = np.log10(edges(merged)[-1] / lowest)
+    log_edges = np.logspace(np.log10(lowest), np.log10(edges(merged)[-1]), num=round(per_decade * decades) + 1)
+    below = np.interp(log_edges, edges(merged), np.concatenate([[0], np.cumsum(dose)]))
+    share = np.diff(below) / dose.sum() / np.diff(np.log(log_edges))
+    return log_edges, share
+
+
+def plot_dose_distribution(axes, merged):
+    log_edges, share = dose_distribution_on_log_bins(merged)
+    axes.stairs(share, log_edges, baseline=None, color=INK)
     axes.set_ylim(bottom=0)
     axes.set(
         title="Dose distribution y·d(y): equal areas are equal shares of the dose",

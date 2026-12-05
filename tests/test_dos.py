@@ -60,3 +60,11 @@ def test_the_message_for_a_missing_dosbox_names_the_install_on_every_system():
     from hawk.dos import NO_DOSBOX
 
     assert "brew" in NO_DOSBOX and "apt" in NO_DOSBOX and "winget" in NO_DOSBOX
+
+
+def test_the_dose_distribution_on_logarithmic_bins_has_area_one_and_no_spike_at_its_end():
+    from hawk.dos_plots import dose_distribution_on_log_bins
+
+    edges, share = dose_distribution_on_log_bins(merged_spectrum_of_the_file())
+    assert np.sum(share * np.diff(np.log(edges))) == pytest.approx(1.0, rel=1e-5)
+    assert share[edges[1:] > 1000].max() < 0.05

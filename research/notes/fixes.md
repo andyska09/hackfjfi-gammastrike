@@ -49,9 +49,8 @@ follow under `# TODOS`, and the ideas from the branches of the team under `# FRO
    [E1906211.png](../../results/4_dos_programs/E1906211.png), 6 of the 8 data rows lie in the voltage fault.
    The fault makes each event look smaller: lower HV, lower gain, smaller $y$. Open: one spectrum before the
    HV drop at 12:27 and one after it.
-2. **The $y \cdot d(y)$ panel has a false spike.** It is 0.32 high at the last lo-gain channel, near
-   1535 keV/µm, and a few events make it. The counts also rise again from about 1000 keV/µm up, and nothing
-   explains that. Open, Ondřej decides: the plot with grouped channels.
+2. **The counts rise again from about 1000 keV/µm up, and nothing explains that.** In the $y \cdot d(y)$
+   panel the last bin is 0.023 high.
 
 ## S5: decoder
 
