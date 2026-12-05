@@ -67,8 +67,15 @@ def plot_spectra(axes, accumulated, merged, join, parts=()):
         axes.stairs(spectrum.counts / spectrum.width, edges(spectrum), baseline=None, color=color, label=label)
     for part, style, when in zip(parts, ("--", ":"), ("before", "after")):
         label = f"merged, {part.minutes} minutes {when} the HV fault"
-        axes.stairs(part.merged.counts / part.merged.width, edges(part.merged), baseline=None, color=INK,
-                    linestyle=style, linewidth=0.8, label=label)
+        axes.stairs(
+            part.merged.counts / part.merged.width,
+            edges(part.merged),
+            baseline=None,
+            color=INK,
+            linestyle=style,
+            linewidth=0.8,
+            label=label,
+        )
     axes.axvline(join, color=QUIET_INK, linewidth=0.8, linestyle=":")
     axes.text(join, 1.0, f" join at {join:g} keV/µm", transform=axes.get_xaxis_transform(), va="top", fontsize=8)
     axes.annotate(

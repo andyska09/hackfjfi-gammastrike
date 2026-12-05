@@ -1,11 +1,11 @@
 # Fixes before the submission
 
-State of 5 Dec 2026, 16:21. Each task has its open fixes, the heaviest first. The to-dos that belong to no fix
+State of 5 Dec 2026, 22:30. Each task has its open fixes, the heaviest first. The to-dos that belong to no fix
 follow under `# TODOS`, and the ideas from the branches of the team under `# FROM THE TEAM BRANCHES`.
 
 ## S1: conversion
 
-1. **The dose rate does not hold the dead time factor.** [table.py](../../hawk/table.py) reads the factor and
+1. **The dose rate does not hold the dead time factor.** [table.py](../../hawk/formats/table.py) reads the factor and
    writes it in the full form, but does not use it. In `task1` this is 0.3 % at most. In `E1906211.222` the
    factor is about 2, so the rates are half of the real ones.
 2. **The one check proves only three columns.** H / D = Q tests the dose, the dose equivalent and Q. No check
@@ -32,7 +32,7 @@ follow under `# TODOS`, and the ideas from the branches of the team under `# FRO
    [task1_full.dat](../../results/3_corrections/task1_full.dat), 278 of the 660 data rows have a gamma dose
    above the dose, by up to 4 %. In 31 data rows the dose equivalent is below the dose, so Q is below 1. The
    gamma dose is a part of the dose, and Q is never below 1.
-2. **The dose correction has no limit.** [corrections.py:141](../../hawk/corrections.py#L141) computes
+2. **The dose correction has no limit.** [corrections.py:141](../../hawk/analysis/corrections.py#L141) computes
    `scale = 1 + 0.15 * shift`, and the dose is divided by it. At 67 V below the setpoint the scale is zero.
    With the HV fault of `E1906211.222`, 284 V, the dose turns negative. This is read from the formula, not
    run.
@@ -43,31 +43,43 @@ follow under `# TODOS`, and the ideas from the branches of the team under `# FRO
    correction rests on the 15 % rule of the task text alone. The dose event also has two views: GLE 69, or
    the alpha source ([task_choice.md](literature/task_choice.md)).
 
-## S4: DOS programs
+## S5: decoder
 
-1. **The counts rise again from about 1000 keV/µm up, and nothing explains that.** In the $y \cdot d(y)$
-   panel the last bin is 0.023 high.
+1. **The fair comparison of the two detectors does not use one band.** The figure pairs the minutes and drops
+   the bursts, but each detector starts at its own channel edge: 25.5 and 26.0 keV/µm. With 27.0 keV/µm, an
+   edge of both, the gap is 18 % and not 16 %.
+2. **The decoder drops the `[ERROR]` texts and the error codes.** The text `[ERROR] Main Tepc Chamber` marks
+   the start of the burst, and the outputs do not show it.
+3. **The lo-gain scale reads possibly 5 to 10 % too high.** The proton edge lies at 150 keV/µm in both flight
+   files, and the papers give 136 to 142.5 keV/µm. Then both high-LET doses are 8 to 16 % lower. The outputs
+   do not say this.
+4. **The ratio of the two detectors differs between the two high-dose parts of the flight files:**
+   1.47 ± 0.25 and 0.84 ± 0.22. Nothing explains that.
+
+The proof of each number is in [01_high_let_dose.md](experiment_logs/01_high_let_dose.md).
 
 # TODOS
 
 Sorted by importance. A fix from the list above is not repeated here.
 
-1. **One command that rebuilds every result from the raw files.** Then run the full test suite: it never ran
-   as a whole. `pylint` is not installed.
-   - No command makes the three files of `tests/reference/`. They are real outputs of `SPECT2.EXE`, from one
-     DOSBox-X call with the flags of `hawk/dos.py` and these DOS lines:
+1. **No command makes the three files of `tests/reference/`.** `uv run python -m hawk.all` rebuilds every
+   file of `results/`, but not these. They are real outputs of `SPECT2.EXE`, from one DOSBox-X call with the
+   flags of `hawk/dos.py` and these DOS lines:
 
-     ```
-     SPECT2 l 21jun19 00:00 21jun19 23:59 E1906211.222>LWHOLE.SP2
-     SPECT2 t 21jun19 12:25 21jun19 12:28 E1906211.222>TPART.SP2
-     SPECT2 l 21jun19 12:25 21jun19 12:28 E1906211.222>LPART.SP2
-     ```
-2. **Fix the graphs of S4 and S5.** Ondřej wrote this to-do and did not say what is wrong. The fixes of S4
-   above name the faults that the agent saw.
+   ```
+   SPECT2 l 21jun19 00:00 21jun19 23:59 E1906211.222>LWHOLE.SP2
+   SPECT2 t 21jun19 12:25 21jun19 12:28 E1906211.222>TPART.SP2
+   SPECT2 l 21jun19 12:25 21jun19 12:28 E1906211.222>LPART.SP2
+   ```
+
+   `pylint` is not installed.
+2. **Fix the graphs of S4 and S5.** Ondřej wrote this to-do and did not say what is wrong.
 2.1. **3D replay of the flight** We replay the plane flying from one city to another on the globe, it will have a popup with the values so can see how they change, the outline of the text box will be the color of the dose they incur, so during the flight it will change. This just for fun demonstration purposes.
-3. **Check the facts from the web search against their sources,** before the README cites them: the size of
-   the sphere, the dead time rule and the versions of the Hawk. One sub-agent found them. Only the dose
-   formula is checked, in `research/papers/green1999.md`.
+3. **Check the size of the sphere against its source,** before the README cites it. The data sheet says
+   12.5 cm, and that gives our $k$ = 13.06 pGy. The detector's own sums use 13.2048 pGy, which fits 12.43 cm.
+   The other facts from the web search are checked now: the dose formula in `research/papers/green1999.md`,
+   the dead time rule against the factor that the detector wrote ($\tau$ = 64.0002 µs, a test), and the
+   versions of the Hawk in the headers of the binary files (`Hawk2 2.11 15Aug05` and `Hawk 2.20 05Aug02`).
 4. **Remove the extra files from `results/4_dos_programs/`.** It holds five files for each of the three
    binary files. The task asks for `E1906211.222`. Of `E0001011` and `D2103241`, only `.hw2` and `.sp2` are
    needed, as the DOS reference of `tests/test_decoder.py`. Ondřej decides: keep only these, or move them to
@@ -76,50 +88,19 @@ Sorted by importance. A fix from the list above is not repeated here.
 6. **Improvements of S5.** They wait for Ondřej's word.
    - Label the lo-gain channels with their real width.
    - Give the dose with the dead time factor, next to the dose as written. The factor follows
-     $1 / (1 - \text{rate} \cdot \tau)$ with $\tau$ = 64 µs. The probes are in `scratch/s4/`.
-   - Give the dose of each step of 4 s from the short records, as its own file. It needs a note: the proof
-     holds in the lab file only.
-7. **Find the rule by which the detector adds dose below 10 keV/µm.** Above 10 keV/µm the written dose is
-   $k \sum n_i y_i$, within 0.5 % in both E files. Below it the detector writes more: 3 % more in
-   `E1906211.222`, 31 % more in `E0001011.200`, 59 % more in `D2103241.243`. The extra changes from minute to
-   minute. With the rule, the dose of the spectra equals the written dose in every minute. The probe:
-   `PYTHONPATH=. uv run python scratch/s5/k_probe.py E0001011.200`.
-   - The papers: Meier et al. 2016, section 2.1, say that the Hawk records no event below 0.3 keV/µm, and
-     that in the Hawk 2 "a function extrapolates the LET spectrum to zero". Taylor et al. 2002 say that the
-     prototype fills the part below 0.4 keV/µm with a straight line. No paper gives the function.
-
-   What to try:
-   1. For each minute, take the extra: the written gamma dose minus $k \sum n_i y_i$ below 10 keV/µm. Test
-      simple rules against it: a straight line from zero to the first channels, a flat line with the height
-      of the first channels, a fixed dose per count. The detector writes four digits, so the right rule fits
-      every minute to the last digit. There are 787 minutes with three kinds of spectra.
-   2. Use `E1906211.222` as the control: its extra is only 3 %.
-   3. Check the dose equivalent the same way. Below 10 keV/µm, Q is 1. So $H - D$ holds only the part above
-      10 keV/µm: $H - D = k \sum n_i y_i (Q_i - 1)$, with the Q table of the header. This tests $k$ and the
-      Q table with no extra dose in the way.
-   4. `Adjustment Constant 0.7860` stands in every header, and nothing explains it. A guess, not tested: it
-      plays a role here.
-8. **Explore the short records.** Their facts are in the section "The hidden records" of
-    [dos_programs.md](literature/dos_programs.md). One more fact: in `D2103241.243` the 15 values of a normal
-    minute sum to our own sum from the spectrum, with a ratio of 1.01. But over the whole file they reach the
-    written dose, which is 47 % above our sum. So the extra dose of to-do 7 comes in a few steps, in lumps,
-    and the short records show when. The probes are `scratch/s5/hidden_probe.py` and
-    `scratch/s5/hidden_proof.py`.
-
-    What to try:
-    1. Draw the values of some minutes over time, next to the dose of their data rows. Find the steps that
-       carry the lumps.
-    2. A flight minute has only a few events per step. So a small value is the dose of one event. Divide the
-       values by $k$: if the result looks like the low end of the spectrum, a plain step holds $k \sum y$ and
-       no extra.
-    3. Count the steps with $w$ = 0. They exist in both flight files. A guess: a step without an event.
-    4. Check the timing: 15 steps per data row, but the data rows are 56 to 65 s apart.
-    5. Draw the burst of `E0001011.200` with these steps.
-9. **Explain `Alpha SetChn 98`.** The header of each table says it, and the detector writes `Cal. Adj.` =
-    estimated channel / 98. With 1.5 keV/µm per lo-gain channel, channel 98 is 147 keV/µm, not the
-    129 keV/µm of the task text. 129 / 98 = 1.316 keV/µm per channel. `D2103241.243` says
-    `Alpha SetChn 155`, with 1.0 keV/µm per channel.
-10. **A lead for S3 that is not used: the real HV fault of `E1906211.222`.**
+     $1 / (1 - \text{rate} \cdot \tau)$ with $\tau$ = 64.0002 µs.
+   - Give the dose of each step of 4 s from the short records, as its own file. A step holds the dose as the
+     detector sums it, with its fill below 1 keV/µm.
+7. **Explain `Alpha SetChn 98` and `Adjustment Constant 0.7860`.** The header of each table says them.
+   - The detector writes `Cal. Adj.` = estimated channel / 98. With 1.5 keV/µm per lo-gain channel,
+     channel 98 is 147 keV/µm, not the 129 keV/µm of the task text. `D2103241.243` says `Alpha SetChn 155`,
+     with 1.0 keV/µm per channel.
+   - The detector's own sums use 1.5 and 1.0 keV/µm per channel, and the proton edge lies at 150 keV/µm on
+     this scale. So the 129 keV/µm of the task text does not fit the files. A file with the alpha source
+     open settles it. None of the three files has an alpha peak.
+   - The constant 0.7860 plays no role in the dose that the detector adds below 1 keV/µm: the plain sum
+     divided by 0.7860 fits 1 of 390 data rows.
+8. **A lead for S3 that is not used: the real HV fault of `E1906211.222`.**
     - Its look: the HV falls, the dose halves (70 → 34 µGy per minute), H falls to a third, Q falls
       (3.1 → 2.4), and the gamma counts almost double.
     - The error codes: `H-` or `H+` comes with an HV error. `N1` comes with "Hi Count <> Lo Count".
@@ -127,10 +108,12 @@ Sorted by importance. A fix from the list above is not repeated here.
     - Not usable: a "% dose per volt" number, because the HV jumps inside a minute and the data row gives one
       reading.
 
-11. **Write `README.md` and `AI_USE.md`.** They hold 6 and 3 lines. The task text says that the documentation
+9. **Write `README.md` and `AI_USE.md`.** They hold 6 and 3 lines. The task text says that the documentation
     counts more than the numbers. The README must also say:
     - S1 and S3: the answer of the guarantor on the GPS data of `task1`. It is in `notes.local.md`.
     - S3: both views of the dose event, and what fix 3 of S3 says about the dose correction.
+    - S5: the results and their proofs. They are in
+      [01_high_let_dose.md](experiment_logs/01_high_let_dose.md).
     - S4: the points below. They are in no other file.
       - The command opens no window and takes about 3 s.
       - The real table of `HWK2DAT.EXE` has 39 fields against the 41 of `task1`, and the units `uG` and `uS`.
@@ -146,7 +129,10 @@ Sorted by importance. A fix from the list above is not repeated here.
         0.38 % too many. This is the rule of Green et al. 1999: the same count above the join in both MCAs.
       - The overflow channel of the hi-gain is the "unwanted peak" of the task text.
       - Two `.dat` files, not one: each file holds one table.
-12. **Merge `ondrej` into `main` before 23:59.** `main` is 21 commits behind, and only `main` counts.
+      - The counts rise again from about 1000 keV/µm up, and the last bin of the $y \cdot d(y)$ panel is
+        0.023 high. These are 109 events of the five data rows of the HV fault, against 1 event before it.
+        They are large pulses of the fault that drive the lo-gain to its limit. They are not radiation.
+10. **Merge `ondrej` into `main` before 23:59.** Only `main` counts.
 
 # FROM THE TEAM BRANCHES
 
@@ -156,11 +142,7 @@ The top ideas of `origin/patrik` and of `origin/third_iteration` that `ondrej` d
 
 ## `origin/patrik`
 
-1. **One command that rebuilds everything.** `hawk all` in `hawk/cli.py:150-178` runs 12 steps and stops at the
-   first failure. `--offline` skips the steps that need the network. It ran in 21 s and wrote 39 files. For us:
-   about 35 lines in a new `hawk/__main__.py` that calls our `process()` functions. Without DOSBox-X it skips S4
-   and says how to install it. It closes to-do 1. `third_iteration` has the same idea.
-2. **PARMA along the route.** PARMA is the model inside EXPACS. `hawk/external.py:90-135` downloads
+1. **PARMA along the route.** PARMA is the model inside EXPACS. `hawk/external.py:90-135` downloads
    `parma_cpp.zip` from JAEA, checks its SHA-256 hash and compiles it with the 58 lines of
    `hawk/parma_driver.cpp`. `hawk/flight.py:189-249` plots the model against the measured dose rate. A first run
    took 31 s. At cruise the model gives 6.71 µSv/h and `task1` gives 0.181 µSv/h, 35 times less. For us: about
@@ -175,18 +157,19 @@ The top ideas of `origin/patrik` and of `origin/third_iteration` that `ondrej` d
    its minute. `E0001011.200` says `[ERROR] Main Tepc Chamber` in the first minute of the burst, 17:42:20.
    `E1906211.222` says `HV 284 V from setpoint` and 6 more HV errors from 12:26 to 12:32, and twice
    `Hi Count <> Lo Count`. So the detector names the burst and the HV fault itself. For us: about 20 lines in
-   `binary.py` and in the two figures. It helps fix 1 of S4. `patrik` has the same idea. No
-   source says what "Main Tepc Chamber" means.
+   `binary.py` and in the two figures. It closes fix 2 of S5. `patrik` has the same idea. No
+   source says what "Main Tepc Chamber" means. The text marks only 1 of the 6 data rows of the burst, and
+   the error code of a data row speaks about the data row before it.
 2. **The rules of the detector as fault checks.** `hawk/verify.py:330-362` tests four rules: the gamma dose is
    never above the dose; Q is never below 1; a data row with no event above the gamma cutoff has the same dose,
    gamma dose and dose equivalent; the dose above the cutoff is at least $k$ times 10 keV/µm for each event
    there. None of the 787 data rows of the three binary files breaks a rule. `task1` breaks them in 278, 30, 587
    and 69 of its 660 data rows. In the dose event, 58 of 62 data rows hold less dose than their events must
-   leave. For us: about 20 lines in [corrections.py](../../hawk/corrections.py). The third rule hits most of the
+   leave. For us: about 20 lines in [corrections.py](../../hawk/analysis/corrections.py). The third rule hits most of the
    file, so it is one section for the whole file. It closes fix 1 of S3 and helps fix 3. `patrik` has the same
    idea.
 3. **The 15 % rule only where the spectra cover it.** `hawk/shift_rule.py:21-23` and `hawk/faults.py:201-216`.
    The spectra of the organizers cover 700 to 800 V and 5 to 35 °C. Outside this range the branch marks the data
    row and does not correct it. Our correction has no limit: `--correct` on `results/4_dos_programs/E1906211.hw2`
-   writes −2892 µGy/h at 12:27. For us: about 6 lines in [corrections.py](../../hawk/corrections.py). It closes
+   writes −2892 µGy/h at 12:27. For us: about 6 lines in [corrections.py](../../hawk/analysis/corrections.py). It closes
    fix 2 of S3.
