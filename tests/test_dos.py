@@ -7,6 +7,7 @@ from hawk.dos import HI_GAIN_WIDTH, merge, read_accumulated, spectrum
 from hawk.table import data_rows, lo_gain_width, record
 
 RESULTS = pathlib.Path(__file__).resolve().parents[1] / "results" / "4_dos_programs"
+ASSIGNMENT = pathlib.Path(__file__).resolve().parents[1] / "assignments" / "2"
 TABLE, SPECTRA = RESULTS / "E1906211.hw2", RESULTS / "E1906211.sp2"
 GAMMA_CUTOFF = 10.0
 TOTAL_LIMIT = 0.002
@@ -60,6 +61,16 @@ def test_the_message_for_a_missing_dosbox_names_the_install_on_every_system():
     from hawk.dos import NO_DOSBOX
 
     assert "brew" in NO_DOSBOX and "apt" in NO_DOSBOX and "winget" in NO_DOSBOX
+
+
+def test_the_spectra_before_and_after_the_hv_fault_hold_the_total_counts_within_two_thousandths_and_split_at_12_26():
+    from hawk.dos import spectra_before_and_after_the_hv_fault
+
+    records = [record(row) for row in data_rows(TABLE)]
+    before, after = spectra_before_and_after_the_hv_fault(ASSIGNMENT / "E1906211.222", records, -722, 1.5)
+    assert (before.minutes, after.minutes) == (2, 6)
+    events = before.merged.counts.sum() + after.merged.counts.sum()
+    assert abs(events / counts_of_the_table("total_counts") - 1) <= TOTAL_LIMIT
 
 
 def test_the_dose_distribution_on_logarithmic_bins_has_area_one_and_no_spike_at_its_end():

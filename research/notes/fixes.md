@@ -45,10 +45,10 @@ follow under `# TODOS`, and the ideas from the branches of the team under `# FRO
 
 ## S4: DOS programs
 
-1. **The one spectrum mixes two states of the detector.** In
-   [E1906211.png](../../results/4_dos_programs/E1906211.png), 6 of the 8 data rows lie in the voltage fault.
-   The fault makes each event look smaller: lower HV, lower gain, smaller $y$. Open: one spectrum before the
-   HV drop at 12:27 and one after it.
+1. **The split of the two spectra is one minute early.** [dos.py](../../hawk/dos.py) splits at 12:26, the
+   first data row with the HV more than 2 V off its setpoint. But the dose rate of 12:26 is still
+   4212 µGy/h, as before the fault, and it halves only at 12:27. So the spectrum after the fault holds one
+   minute that probably belongs before it.
 2. **The counts rise again from about 1000 keV/µm up, and nothing explains that.** In the $y \cdot d(y)$
    panel the last bin is 0.023 high.
 

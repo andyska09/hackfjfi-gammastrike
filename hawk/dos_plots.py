@@ -57,7 +57,7 @@ def edges(spectrum):
     return np.append(spectrum.lower_edge, spectrum.lower_edge[-1] + spectrum.width[-1])
 
 
-def plot_spectra(axes, accumulated, merged, join):
+def plot_spectra(axes, accumulated, merged, join, parts=()):
     hi_gain = accumulated.hi_gain
     for spectrum, color, label in (
         (hi_gain, HI_GAIN_COLOR, "hi-gain MCA, 0.1 keV/µm channels"),
@@ -65,6 +65,10 @@ def plot_spectra(axes, accumulated, merged, join):
         (merged, INK, "merged spectrum"),
     ):
         axes.stairs(spectrum.counts / spectrum.width, edges(spectrum), baseline=None, color=color, label=label)
+    for part, style, when in zip(parts, ("--", ":"), ("before", "after")):
+        label = f"merged, {part.minutes} minutes {when} the HV fault"
+        axes.stairs(part.merged.counts / part.merged.width, edges(part.merged), baseline=None, color=INK,
+                    linestyle=style, linewidth=0.8, label=label)
     axes.axvline(join, color=QUIET_INK, linewidth=0.8, linestyle=":")
     axes.text(join, 1.0, f" join at {join:g} keV/µm", transform=axes.get_xaxis_transform(), va="top", fontsize=8)
     axes.annotate(
@@ -106,7 +110,7 @@ def plot_dose_distribution(axes, merged):
     )
 
 
-def plot_dose_and_spectrum(records, cumulative, setpoint, accumulated, merged, join, name, path):
+def plot_dose_and_spectrum(records, cumulative, setpoint, accumulated, merged, parts, join, name, path):
     time = np.array([row.time for row in records], dtype="datetime64[s]")
     faults = voltage_faults(records, setpoint, time)
     figure = Figure(figsize=(14, 8), layout="constrained")
@@ -121,7 +125,7 @@ def plot_dose_and_spectrum(records, cumulative, setpoint, accumulated, merged, j
         shade(axes, faults, ("voltage",))
     plot_cumulative_dose(dose, time, cumulative)
     plot_high_voltage(voltage, time, records, setpoint)
-    plot_spectra(spectra, accumulated, merged, join)
+    plot_spectra(spectra, accumulated, merged, join, parts if all(part.minutes for part in parts) else ())
     plot_dose_distribution(distribution, merged)
     for axes in (dose, voltage, spectra, distribution):
         axes.grid()
