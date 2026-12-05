@@ -33,10 +33,13 @@ MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE = (
     / (math.pi * DENSITY_OF_TISSUE_KG_PER_M3 * DIAMETER_OF_THE_SPHERE_M**2)
 )
 HIGH_LET_BORDER = 25.6
+LARGEST_CHANGE_OF_THE_COUNTS = 3
 
 DOSE_HEADER = (
     "# time [detector clock], dose_rate [uGy/h], dose_equivalent_rate [uSv/h], cumulative_dose [uGy], "
-    "cumulative_dose_of_the_spectra [uGy], cumulative_high_let_dose [uGy]"
+    "cumulative_dose_of_the_spectra [uGy], cumulative_high_let_dose [uGy], "
+    "counting_error_of_the_cumulative_high_let_dose [uGy], cumulative_high_let_dose_without_the_bursts [uGy], "
+    "counting_error_without_the_bursts [uGy], burst"
 )
 
 
@@ -48,19 +51,42 @@ def merged_spectra_of_the_minutes(records, width_of_the_lo_gain):
     ]
 
 
-def dose(merged, above=0.0):
+def events(merged, above):
     lineal_energy = merged.lower_edge + merged.width / 2
     counted = lineal_energy > above
-    return MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE * np.sum(merged.counts[counted] * lineal_energy[counted])
+    return merged.counts[counted], lineal_energy[counted]
 
 
-def dose_lines(rows, cumulative):
+def dose(merged, above=0.0):
+    counts, lineal_energy = events(merged, above)
+    return MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE * np.sum(counts * lineal_energy)
+
+
+def squared_counting_error(merged, above=0.0):
+    counts, lineal_energy = events(merged, above)
+    return MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE**2 * np.sum(counts * lineal_energy**2)
+
+
+def above_the_quiet_row_before(counts):
+    marked, quiet = [], counts[0]
+    for count in counts:
+        marked.append(count > LARGEST_CHANGE_OF_THE_COUNTS * quiet)
+        quiet = quiet if marked[-1] else count
+    return np.array(marked)
+
+
+def bursts(counts):
+    return above_the_quiet_row_before(counts) | above_the_quiet_row_before(counts[::-1])[::-1]
+
+
+def dose_lines(rows, cumulative, burst):
     return [
         ", ".join(
             [row.time.isoformat(), f"{row.dose_rate:.5f}", f"{row.dose_equivalent_rate:.5f}"]
             + [f"{value:.6f}" for value in sums]
+            + [str(int(marked))]
         )
-        for row, sums in zip(rows, cumulative)
+        for row, sums, marked in zip(rows, cumulative, burst)
     ]
 
 
@@ -76,18 +102,32 @@ def process(binary, folder):
     minutes = merged_spectra_of_the_minutes(records, lo_gain_width(table))
     if len(minutes) != len(rows):
         raise SystemExit(f"{binary} holds {len(minutes)} spectra, and its table has {len(rows)} data rows")
+    high_let = np.array([dose(minute, above=HIGH_LET_BORDER) for minute in minutes])
+    squared_error = np.array([squared_counting_error(minute, above=HIGH_LET_BORDER) for minute in minutes])
+    burst = bursts(np.array([row.total_counts for row in rows]))
     cumulative = np.column_stack(
         [
             cumulative_dose(rows)[:, 0],
             np.cumsum([dose(minute) for minute in minutes]),
-            np.cumsum([dose(minute, above=HIGH_LET_BORDER) for minute in minutes]),
+            np.cumsum(high_let),
+            np.sqrt(np.cumsum(squared_error)),
+            np.cumsum(high_let * ~burst),
+            np.sqrt(np.cumsum(squared_error * ~burst)),
         ]
     )
     merged = merge(accumulated.hi_gain, accumulated.lo_gain)
-    write(folder / f"{name}_dose.dat", [DOSE_HEADER] + dose_lines(rows, cumulative))
+    write(folder / f"{name}_dose.dat", [DOSE_HEADER] + dose_lines(rows, cumulative, burst))
     write(folder / f"{name}_spectrum.dat", [SPECTRUM_HEADER] + spectrum_lines(merged))
     plot_rates_dose_and_spectrum(
-        rows, cumulative, accumulated, merged, join(accumulated.lo_gain), HIGH_LET_BORDER, name, folder / f"{name}.png"
+        rows,
+        cumulative,
+        burst,
+        accumulated,
+        merged,
+        join(accumulated.lo_gain),
+        HIGH_LET_BORDER,
+        name,
+        folder / f"{name}.png",
     )
 
 

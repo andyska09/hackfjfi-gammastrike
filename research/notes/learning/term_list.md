@@ -12,11 +12,13 @@ These are the words that we use, each with one meaning. The
 | anode | the thin wire in the centre of the TEPC. It collects the electrons | |
 | avalanche | the chain in which each electron near the anode frees more electrons | |
 | binary file | the file that the Hawk writes during a run: a list of records | |
+| burst | a data row with a jump of the counts that radiation cannot make: more than 3 times the counts of the data row next to it | |
 | calibration | the map from channel numbers to lineal energy | |
 | channel | one bin of an MCA | |
 | checksum | a number in a record: the sum of its other bytes. A reader adds the bytes again to see if the record is whole | |
 | clock shift | the time that we add to the clock of one detector, so that it shows the time of another detector | s |
 | correction | a change of a data row that undoes a fault | |
+| counting error | the uncertainty of a dose that comes from the random number of its events | Gy |
 | cumulative dose | the sum of all dose up to a time | Gy |
 | cutoff rigidity | the lowest rigidity that a particle needs to reach a place through Earth's magnetic field | GV |
 | dead time | the time after a pulse in which the electronics cannot count | s |
@@ -36,7 +38,7 @@ These are the words that we use, each with one meaning. The
 | gamma dose | the dose of the events below the gamma cutoff | Gy |
 | gas gain | the factor by which the avalanche multiplies the electrons | |
 | Geiger–Müller counter | a gas counter whose pulses all have the same size. It counts, but does not measure energy | |
-| GLE | ground level enhancement: a burst of particles from the Sun that detectors on the ground see | |
+| GLE | ground level enhancement: a sudden rise of particles from the Sun that detectors on the ground see | |
 | GPS fix | one position that the GPS measured: latitude, longitude and altitude at one time. A data row holds one fix or none | |
 | GPS gap | data rows in a row without a GPS fix | |
 | gray (Gy) | the unit of absorbed dose: 1 J/kg | |

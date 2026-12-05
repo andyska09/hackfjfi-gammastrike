@@ -52,15 +52,6 @@ follow under `# TODOS`, and the ideas from the branches of the team under `# FRO
 2. **The counts rise again from about 1000 keV/µm up, and nothing explains that.** In the $y \cdot d(y)$
    panel the last bin is 0.023 high.
 
-## S5: decoder
-
-1. **The burst is not marked, and it changes the results.** In
-   [E0001011.png](../../results/5_decoder/E0001011.png), five data rows near 17:46 add about 1.5 of the
-   4.56 µGy. In [comparison.png](../../results/5_decoder/comparison.png) they add a step of about 0.03 µGy to
-   the cumulative high-LET dose of 0.298 µGy. Both numbers are read from the figures. The burst is probably
-   not radiation: its largest data row holds 57,482 events, and the other detector on the flight counts 549
-   events in the data row that pairs with it.
-
 # TODOS
 
 Sorted by importance. A fix from the list above is not repeated here.
@@ -75,8 +66,8 @@ Sorted by importance. A fix from the list above is not repeated here.
      SPECT2 t 21jun19 12:25 21jun19 12:28 E1906211.222>TPART.SP2
      SPECT2 l 21jun19 12:25 21jun19 12:28 E1906211.222>LPART.SP2
      ```
-2. **Fix the graphs of S4 and S5.** Ondřej wrote this to-do and did not say what is wrong. The fixes of S4 and
-   S5 above name the faults that the agent saw.
+2. **Fix the graphs of S4 and S5.** Ondřej wrote this to-do and did not say what is wrong. The fixes of S4
+   above name the faults that the agent saw.
 2.1. **3D replay of the flight** We replay the plane flying from one city to another on the globe, it will have a popup with the values so can see how they change, the outline of the text box will be the color of the dose they incur, so during the flight it will change. This just for fun demonstration purposes.
 3. **Check the facts from the web search against their sources,** before the README cites them: the size of
    the sphere, the dead time rule and the versions of the Hawk. One sub-agent found them. Only the dose
@@ -85,8 +76,7 @@ Sorted by importance. A fix from the list above is not repeated here.
    binary files. The task asks for `E1906211.222`. Of `E0001011` and `D2103241`, only `.hw2` and `.sp2` are
    needed, as the DOS reference of `tests/test_decoder.py`. Ondřej decides: keep only these, or move them to
    `tests/reference/`.
-5. **Two things that were proposed and not built:** a $y \cdot d(y)$ panel in the S5 figure, and a test of $k$
-   against the written dose above 10 keV/µm. A new test of S5 needs Ondřej's yes.
+5. **One thing that was proposed and not built:** a $y \cdot d(y)$ panel in the S5 figure.
 6. **Improvements of S5.** They wait for Ondřej's word.
    - Label the lo-gain channels with their real width.
    - Give the dose with the dead time factor, next to the dose as written. The factor follows
@@ -164,7 +154,7 @@ Sorted by importance. A fix from the list above is not repeated here.
 
 # FROM THE TEAM BRANCHES
 
-The top 3 ideas of `origin/patrik` and of `origin/third_iteration` that `ondrej` does not have, from a study of
+The top ideas of `origin/patrik` and of `origin/third_iteration` that `ondrej` does not have, from a study of
 5 Dec 2026. A path under a branch is a path in that branch. Copies of both branches are in
 `scratch/branch_patrik/` and `scratch/branch_third/`.
 
@@ -181,10 +171,6 @@ The top 3 ideas of `origin/patrik` and of `origin/third_iteration` that `ondrej`
    100 lines of Python and 58 of C++. It needs a C++ compiler and the network on the first run, and must skip
    itself without them. Use the real GPS fixes only, not the guessed ends of Patrik's track. The figure needs a
    clear word on the gap of 35 times. It closes fix 2 of S2. Not run again by the main agent.
-3. **Counting error of the high-LET dose.** `hawk/spectrum.py:134`. A dose from few events is uncertain, and
-   the counting error says by how much. Ours becomes 298 nGy ± 8.4 % for `E0001011.200` and 320 nGy ± 8.7 % for
-   `D2103241.243`. So the gap of 7 % between the two detectors of the bonus lies inside the error. For us: about
-   3 lines.
 
 ## `origin/third_iteration`
 
@@ -193,7 +179,7 @@ The top 3 ideas of `origin/patrik` and of `origin/third_iteration` that `ondrej`
    its minute. `E0001011.200` says `[ERROR] Main Tepc Chamber` in the first minute of the burst, 17:42:20.
    `E1906211.222` says `HV 284 V from setpoint` and 6 more HV errors from 12:26 to 12:32, and twice
    `Hi Count <> Lo Count`. So the detector names the burst and the HV fault itself. For us: about 20 lines in
-   `binary.py` and in the two figures. It helps fix 1 of S5 and fix 1 of S4. `patrik` has the same idea. No
+   `binary.py` and in the two figures. It helps fix 1 of S4. `patrik` has the same idea. No
    source says what "Main Tepc Chamber" means.
 2. **The rules of the detector as fault checks.** `hawk/verify.py:330-362` tests four rules: the gamma dose is
    never above the dose; Q is never below 1; a data row with no event above the gamma cutoff has the same dose,

@@ -386,7 +386,7 @@ The input is a binary file of the Hawk. The output has five parts:
 
 - the text table;
 - the spectra of all data rows, in the layout "table";
-- the dose rate, the dose equivalent rate and three cumulative doses over time;
+- the dose rate, the dose equivalent rate, four cumulative doses, two counting errors and the bursts over time;
 - the merged spectrum of all data rows;
 - one figure.
 
@@ -395,6 +395,9 @@ The input is a binary file of the Hawk. The output has five parts:
 3. The section on the cumulative dose reads the spectra and merges them.
 4. Each data row has its own merged spectrum, from the spectrum record of that data row.
 5. The dose of a merged spectrum is the sum of the lineal energies of its events, times $k$.
+6. A burst is a data row with more than $c$ times the counts of the nearest data row before it, or after it,
+   that is not a burst.
+7. The counting error of a dose is the root of the sum of the squared doses of its events.
 
 The doses have one line per data row:
 
@@ -406,6 +409,10 @@ The doses have one line per data row:
 | cumulative dose | µGy | $\sum_{i \le j} D_i$, as the detector wrote it |
 | cumulative dose of the spectra | µGy | $\sum_{i \le j} k \sum_r n_{ir}\,y_r$ |
 | cumulative high-LET dose | µGy | $\sum_{i \le j} k \sum_{y_r > y_L} n_{ir}\,y_r$ |
+| counting error of the cumulative high-LET dose | µGy | $k \sqrt{\sum_{i \le j} \sum_{y_r > y_L} n_{ir}\,y_r^2}$ |
+| cumulative high-LET dose without the bursts | µGy | the same sum over the data rows $i \le j$ that are not a burst |
+| counting error without the bursts | µGy | the same root over these data rows |
+| burst | | 1 for a burst, 0 for each other data row |
 
 $$
 k = \frac{4\,\varepsilon}{\pi\,\rho\,d^2}
@@ -420,17 +427,21 @@ $$
 | $\varepsilon$ | the energy per path length of 1 keV/µm | $1.602 \cdot 10^{-10}$ J/m | |
 | $\rho$ | the density of tissue | 1000 kg/m³ | |
 | $d$ | the diameter of the sphere of the Hawk | 0.125 m | [data sheet of the manufacturer](https://www.fwt.com/detector/fw-ad1ds.htm) |
+| $c$ | the largest change of the counts from one data row to the next without a burst | 3 | ours |
+| $k_d$ | the dose of one event of 1 keV/µm in the detector's own sums | 13.2048 pGy | ours |
+| $q_d$ | the last hi-gain channel that the detector's own sums take | 240 in version 2.0, 200 in the format before it | ours |
 
 The figure has three panels:
 
 | panel | content |
 |:--|:--|
 | rates | the dose rate and the dose equivalent rate over time, on a logarithmic axis |
-| cumulative dose | the three cumulative doses over time |
+| cumulative dose | the three cumulative doses and the cumulative high-LET dose without the bursts over time. The key gives the last value of both high-LET doses with its counting error |
 | spectra | the merged spectrum in counts per keV/µm, on two logarithmic axes. The hi-gain and the lo-gain lie behind it. A line marks the join, and a band marks the lineal energies above $y_L$ |
 
 - The conversion stops if the number of spectrum records is not the number of data rows.
-- The two time panels share one time axis.
+- The two time panels share one time axis. A band marks each run of bursts in both, from 30 s before its first
+  time to 30 s after its last time.
 - The title gives the name of the binary file and the date of its first data row.
 - Check: for the binary file of the calibration, the merged spectrum and the cumulative dose equal those of
   the section on the cumulative dose.
@@ -438,6 +449,15 @@ The figure has three panels:
   to the total counts that the detector wrote, and so do the counts of the lo-gain.
 - Check: for a spectrum with three events in the lo-gain, the high-LET dose is $k$ times the lineal energies
   of the two events above $y_L$.
+- Check: the binary file of the flight in the format of version 2.0 has 11 bursts, 6 of them in one run of
+  data rows. The binary file of the format before version 2.0 has 2 bursts, and the binary file of the
+  calibration has 0.
+- Check: for a spectrum with one event in one channel and four events in another channel above $y_L$, the
+  counting error is $k$ times the root of the sum of the squared lineal energies of the five events.
+- Check: in each data row of the three binary files of the task, the dose minus the gamma dose that the
+  detector wrote equals $k_d$ times the sum of the lineal energies of its events above $y_\gamma$, within the
+  rounding of the written numbers. There the lineal energy of an event is the middle of its hi-gain channel
+  up to channel $q_d$, and the middle of its lo-gain channel above it.
 
 ## Two detectors to a figure
 
@@ -457,7 +477,7 @@ on the clock of the second detector.
 | dose equivalent rate | $\dot H$ of both detectors over time, on a logarithmic axis |
 | quality factor | $\dot H / \dot D$ of each data row of both detectors, as points on a logarithmic axis |
 | spectra | the merged spectra of both detectors in counts per keV/µm, on two logarithmic axes |
-| cumulative high-LET dose | the cumulative high-LET dose of both detectors over time, with its last value |
+| cumulative high-LET dose | the cumulative high-LET dose of both detectors over time, with all data rows and without the bursts. The key gives each last value with its counting error |
 
 - Each detector has one colour in all panels.
 - The three panels of the rates and of the quality factor share one time axis.

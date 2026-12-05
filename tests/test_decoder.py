@@ -1,14 +1,26 @@
+import math
 import pathlib
 
 import numpy as np
 import pytest
 
-from hawk.analysis.decoder import HIGH_LET_BORDER, dose, process
+from hawk.analysis.decoder import HIGH_LET_BORDER, bursts, dose, process, squared_counting_error
 from hawk.analysis.spectrum import HI_GAIN_WIDTH, merge, spectrum
 from hawk.formats.binary import SPECTRUM, read, records, unpack
 from hawk.formats.hwk2dat import table
 from hawk.formats.spect2 import LINES, TABLE, WHOLE_FILE, spectra
-from hawk.formats.table import data_rows, record
+from hawk.formats.table import (
+    DOSE,
+    DOSE_UNIT,
+    GAMMA_DOSE,
+    GAMMA_DOSE_UNIT,
+    MICROGRAY,
+    data_rows,
+    in_unit,
+    lo_gain_width,
+    record,
+    without_empty_fields_from_the_dose_on,
+)
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ASSIGNMENT = ROOT / "assignments" / "2"
@@ -19,6 +31,32 @@ WHOLE_DAY = ("21JUN19", "00:00", "21JUN19", "23:59")
 FOUR_MINUTES = ("21JUN19", "12:25", "21JUN19", "12:28")
 CUMULATIVE_DOSE_OF_THE_DECODER, CUMULATIVE_DOSE_OF_THE_DOS_PROGRAMS = 3, 1
 MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE = 1.30557e-5
+MICROGRAY_OF_THE_DETECTOR_PER_COUNT_AND_KEV_PER_MICROMETRE = 1.32048e-5
+FIRST_HI_GAIN_CHANNEL_ABOVE_THE_GAMMA_CUTOFF = 100
+LAST_HI_GAIN_CHANNEL_OF_THE_DETECTOR = {1.5: 240, 1.0: 200}
+BURSTS = (
+    ("E0001011.hw2", [1, 46, 341, 342, 343, 344, 345, 346, 378, 379, 388]),
+    ("D2103241.hw2", [344, 345]),
+    ("E1906211.hw2", []),
+)
+
+
+def middles(counts, width):
+    channels = spectrum(counts, width)
+    return channels.lower_edge + channels.width / 2
+
+
+def lineal_energy_above_the_gamma_cutoff_as_the_detector_sums_it(hi_gain, lo_gain, width_of_the_lo_gain):
+    last = LAST_HI_GAIN_CHANNEL_OF_THE_DETECTOR[width_of_the_lo_gain]
+    from_the_hi_gain = slice(FIRST_HI_GAIN_CHANNEL_ABOVE_THE_GAMMA_CUTOFF, last + 1)
+    events_of_the_lo_gain = np.repeat(middles(lo_gain, width_of_the_lo_gain), lo_gain)
+    highest = events_of_the_lo_gain[len(events_of_the_lo_gain) - hi_gain[last + 1 :].sum() :]
+    return np.sum(hi_gain[from_the_hi_gain] * middles(hi_gain, HI_GAIN_WIDTH)[from_the_hi_gain]) + highest.sum()
+
+
+def half_a_step_of_the_written_number(row, value, unit):
+    decimals = len(row[value].partition(".")[2])
+    return 0.5 * 10**-decimals * MICROGRAY[row[unit]]
 
 
 @pytest.mark.parametrize("name", (LAB_FILE, FLIGHT_FILE, OLD_FILE))
@@ -73,6 +111,38 @@ def test_high_let_dose_counts_the_channels_with_their_middle_above_the_border(
     merged = merge(spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, width_of_the_lo_gain))
     by_hand = MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE * sum(above_the_border.values())
     assert dose(merged, above=HIGH_LET_BORDER) == pytest.approx(by_hand, rel=1e-5)
+
+
+@pytest.mark.parametrize("text_table, marked", BURSTS)
+def test_a_burst_is_a_data_row_with_more_than_three_times_the_counts_of_the_quiet_data_row_next_to_it(
+    text_table, marked
+):
+    counts = np.array([record(row).total_counts for row in data_rows(DOS_OUTPUTS / text_table)])
+    assert np.flatnonzero(bursts(counts)).tolist() == marked
+
+
+def test_counting_error_of_a_dose_is_the_root_of_the_sum_of_the_squared_doses_of_its_events():
+    hi_gain, lo_gain = np.zeros(256, dtype=int), np.zeros(1024, dtype=int)
+    lo_gain[[16, 17, 100]] = 1, 1, 4
+    merged = merge(spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, 1.5))
+    by_hand = MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE * math.sqrt(26.25**2 + 4 * 150.75**2)
+    assert math.sqrt(squared_counting_error(merged, above=HIGH_LET_BORDER)) == pytest.approx(by_hand, rel=1e-5)
+
+
+@pytest.mark.parametrize("name", (LAB_FILE, FLIGHT_FILE, OLD_FILE))
+def test_dose_above_the_gamma_cutoff_that_the_detector_wrote_equals_its_dose_per_event_times_our_lineal_energies(name):
+    text_table = DOS_OUTPUTS / f"{name.split('.', maxsplit=1)[0]}.hw2"
+    width = lo_gain_width(text_table)
+    rows = [without_empty_fields_from_the_dose_on(row) for row in data_rows(text_table)]
+    unpacked = [unpack(found) for found in read(ASSIGNMENT / name) if found[0] == SPECTRUM]
+    for row, (hi_gain, lo_gain) in zip(rows, unpacked, strict=True):
+        written = in_unit(row, DOSE, DOSE_UNIT, MICROGRAY) - in_unit(row, GAMMA_DOSE, GAMMA_DOSE_UNIT, MICROGRAY)
+        room = half_a_step_of_the_written_number(row, DOSE, DOSE_UNIT) + half_a_step_of_the_written_number(
+            row, GAMMA_DOSE, GAMMA_DOSE_UNIT
+        )
+        lineal_energy = lineal_energy_above_the_gamma_cutoff_as_the_detector_sums_it(hi_gain, lo_gain, width)
+        from_the_events = MICROGRAY_OF_THE_DETECTOR_PER_COUNT_AND_KEV_PER_MICROMETRE * lineal_energy
+        assert written == pytest.approx(from_the_events, abs=room)
 
 
 def test_a_changed_byte_breaks_the_checksum_of_its_record():

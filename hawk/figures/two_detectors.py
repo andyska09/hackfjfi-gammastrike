@@ -8,12 +8,14 @@ from matplotlib.figure import Figure
 
 from hawk.analysis.spectrum import Spectrum
 from hawk.figures.comparison import WHITE_BOX
+from hawk.figures.decoder_plots import ROOM_FOR_THE_LEGEND
 from hawk.figures.dos_plots import LOWEST_LINEAL_ENERGY, edges
 
 COLORS = ("#6a4ce2", "#008a17")
-DOSE_RATE, DOSE_EQUIVALENT_RATE, CUMULATIVE_HIGH_LET_DOSE = 0, 1, 4
+DOSE_RATE, DOSE_EQUIVALENT_RATE = 0, 1
+HIGH_LET_DOSE_AND_ITS_ERROR, WITHOUT_THE_BURSTS_AND_ITS_ERROR = (4, 5), (6, 7)
 LARGEST_ROW_SHIFT = 10
-LINE = {"linewidth": 1.1}
+LINE, DASHED_LINE = {"linewidth": 1.1}, {"linewidth": 1.1, "linestyle": "--"}
 DOTS = {"linestyle": "none", "marker": "o", "markersize": 2.5}
 
 
@@ -67,10 +69,14 @@ def plot_quality_factor(axes, detectors):
 
 def plot_cumulative_high_let_dose(axes, detectors):
     for detector, color in zip(detectors, COLORS):
-        dose = detector.values[:, CUMULATIVE_HIGH_LET_DOSE]
-        axes.plot(detector.time, dose, color=color, label=f"{detector.name}: {dose[-1]:.3f} µGy at the end", **LINE)
-    axes.set_ylim(bottom=0)
-    axes.set(title="Cumulative high-LET dose over time", ylabel="cumulative dose [µGy]")
+        for (dose, error), line, name in (
+            (HIGH_LET_DOSE_AND_ITS_ERROR, LINE, detector.name),
+            (WITHOUT_THE_BURSTS_AND_ITS_ERROR, DASHED_LINE, f"{detector.name} without its bursts"),
+        ):
+            last = f"{detector.values[-1, dose]:.3f} ± {detector.values[-1, error]:.3f} µGy at the end"
+            axes.plot(detector.time, detector.values[:, dose], color=color, label=f"{name}: {last}", **line)
+    axes.set_ylim(0, ROOM_FOR_THE_LEGEND * axes.get_ylim()[1])
+    axes.set(title="Cumulative high-LET dose over time, with its counting error", ylabel="cumulative dose [µGy]")
     axes.legend(loc="upper left", **WHITE_BOX)
 
 
