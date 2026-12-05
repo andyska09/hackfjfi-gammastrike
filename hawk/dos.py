@@ -8,12 +8,23 @@ from typing import NamedTuple
 
 import numpy as np
 
-from hawk.binary import SPECTRUM, read, unpack
-from hawk.corrections import VOLTAGE_BAND
-from hawk.dos_plots import plot_dose_and_spectrum
-from hawk.table import (
+from hawk.analysis.corrections import VOLTAGE_BAND
+from hawk.analysis.spectrum import (
+    HI_GAIN_WIDTH,
+    SPECTRUM_HEADER,
+    Spectrum,
+    join,
+    merge,
+    read_accumulated,
+    spectrum,
+    spectrum_lines,
+)
+from hawk.figures.dos_plots import plot_dose_and_spectrum
+from hawk.formats.binary import SPECTRUM, read, unpack
+from hawk.formats.spect2 import WHOLE_FILE
+from hawk.formats.table import (
     ASSIGNMENT,
-    HOURS_PER_ROW,
+    cumulative_dose,
     data_rows,
     high_voltage_setpoint,
     lo_gain_width,
@@ -21,11 +32,7 @@ from hawk.table import (
     write,
 )
 
-HI_GAIN_WIDTH = 0.1
-HIGHEST_JOIN = 22.5
-
 PROGRAMS = ("HWK2DAT.EXE", "SPECT2.EXE")
-WHOLE_FILE = "01jan00 00:00 31dec99 23:59"
 DOSBOX_FLAGS = ("-silent", "-nopromptfolder", "-defaultconf", "-nolog")
 NO_WINDOW = {"SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy"}
 TIME_LIMIT_S = 180
@@ -39,24 +46,11 @@ DOSE_HEADER = (
     "# time [detector clock], cumulative_dose [uGy], cumulative_dose_equivalent [uSv], "
     "cumulative_dose_dead_time_corrected [uGy], cumulative_dose_equivalent_dead_time_corrected [uSv]"
 )
-SPECTRUM_HEADER = "# lower_edge [keV/um], width [keV/um], counts"
-
-
-class Spectrum(NamedTuple):
-    lower_edge: np.ndarray
-    width: np.ndarray
-    counts: np.ndarray
 
 
 class Part(NamedTuple):
     minutes: int
     merged: Spectrum
-
-
-class Accumulated(NamedTuple):
-    minutes: int
-    hi_gain: Spectrum
-    lo_gain: Spectrum
 
 
 def run_dos_programs(binary, table, spectra):
@@ -87,30 +81,6 @@ def run_dos_programs(binary, table, spectra):
             shutil.copy(Path(work) / output, target)
 
 
-def spectrum(counts, width):
-    return Spectrum(np.arange(len(counts)) * width, np.full(len(counts), width), np.array(counts))
-
-
-def read_accumulated(path, width_of_the_lo_gain):
-    lines = Path(path).read_text(encoding="utf-8").splitlines()
-    minutes = [int(line.split()[1]) for line in lines if line.startswith("Accumulated")]
-    if not minutes:
-        raise SystemExit(f"SPECT2.EXE printed no spectrum: see {path}")
-    channels = [line.split("|") for line in lines if line.lstrip()[:1].isdigit() and " to " in line]
-    lo_gain = [int(sides[0].split()[-1]) for sides in channels]
-    hi_gain = [int(sides[1].split()[-1]) for sides in channels if len(sides) == 2]
-    return Accumulated(minutes[0], spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, width_of_the_lo_gain))
-
-
-def join(lo_gain):
-    return HIGHEST_JOIN // lo_gain.width[0] * lo_gain.width[0]
-
-
-def merge(hi_gain, lo_gain):
-    fine, coarse = round(join(lo_gain) / HI_GAIN_WIDTH), round(join(lo_gain) / lo_gain.width[0])
-    return Spectrum(*(np.concatenate([below[:fine], above[coarse:]]) for below, above in zip(hi_gain, lo_gain)))
-
-
 def first_hv_fault(records, setpoint):
     off = [abs(abs(row.high_voltage) - abs(setpoint)) > VOLTAGE_BAND for row in records]
     return off.index(True) if any(off) else len(records)
@@ -131,21 +101,10 @@ def spectra_before_and_after_the_hv_fault(binary, records, setpoint, width_of_th
     return parts
 
 
-def cumulative_dose(records):
-    dose = np.array([row.dose_rate for row in records]) * HOURS_PER_ROW
-    dose_equivalent = np.array([row.dose_equivalent_rate for row in records]) * HOURS_PER_ROW
-    dead_time = np.array([row.dead_time_correction for row in records])
-    return np.cumsum([dose, dose_equivalent, dose * dead_time, dose_equivalent * dead_time], axis=1).T
-
-
 def dose_lines(records, cumulative):
     return [
         ", ".join([row.time.isoformat()] + [f"{value:.6f}" for value in sums]) for row, sums in zip(records, cumulative)
     ]
-
-
-def spectrum_lines(merged):
-    return [f"{edge:.1f}, {width:.1f}, {count}" for edge, width, count in zip(*merged)]
 
 
 def process(binary, folder):

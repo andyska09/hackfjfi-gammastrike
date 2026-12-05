@@ -2,7 +2,18 @@ import argparse
 import sys
 from pathlib import Path
 
-from hawk.binary import BEGIN_OF_DATA, DATE_AT, END_OF_DATA, LOCAL_TIME_AT, ROW_PARTS, RUN_ID_AT, TEXT, TIME, read, text
+from hawk.formats.binary import (
+    BEGIN_OF_DATA,
+    DATE_AT,
+    END_OF_DATA,
+    LOCAL_TIME_AT,
+    ROW_PARTS,
+    RUN_ID_AT,
+    TEXT,
+    TIME,
+    read,
+    text,
+)
 
 END_OF_LINE = b"\r\n"
 LONGEST_LINE_OF_TEXT = 255

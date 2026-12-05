@@ -2,9 +2,9 @@ import matplotlib.dates as mdates
 import numpy as np
 from matplotlib.figure import Figure
 
-from hawk.comparison import WHITE_BOX, tint
-from hawk.dos_plots import LOWEST_LINEAL_ENERGY, edges, plot_spectra
-from hawk.plots import DOSE_COLOR, DOSE_EQUIVALENT_COLOR
+from hawk.figures.comparison import WHITE_BOX, tint
+from hawk.figures.dos_plots import LOWEST_LINEAL_ENERGY, edges, plot_spectra
+from hawk.figures.plots import DOSE_COLOR, DOSE_EQUIVALENT_COLOR
 
 HIGH_LET_COLOR = "#b0449c"
 WRITTEN, OF_THE_SPECTRA, HIGH_LET = range(3)

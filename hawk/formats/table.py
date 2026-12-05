@@ -4,10 +4,12 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from hawk.corrections import correct
-from hawk.spectra import peak_shift_per_unit
+import numpy as np
 
-ASSIGNMENT = Path(__file__).resolve().parents[1] / "assignments" / "2"
+from hawk.analysis.corrections import correct
+from hawk.analysis.spectra import peak_shift_per_unit
+
+ASSIGNMENT = Path(__file__).resolve().parents[2] / "assignments" / "2"
 HOURS_PER_ROW = 1 / 60
 
 TIME, DATE = 0, 1
@@ -123,6 +125,13 @@ def record(row):
         quality_factor=float(row[QUALITY_FACTOR]),
         dead_time_correction=dead_time_correction(row),
     )
+
+
+def cumulative_dose(records):
+    dose = np.array([row.dose_rate for row in records]) * HOURS_PER_ROW
+    dose_equivalent = np.array([row.dose_equivalent_rate for row in records]) * HOURS_PER_ROW
+    dead_time = np.array([row.dead_time_correction for row in records])
+    return np.cumsum([dose, dose_equivalent, dose * dead_time, dose_equivalent * dead_time], axis=1).T
 
 
 def clock_is_utc(rows):

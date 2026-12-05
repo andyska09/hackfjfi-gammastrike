@@ -4,23 +4,21 @@ from pathlib import Path
 
 import numpy as np
 
-from hawk.binary import SPECTRUM, read, unpack
-from hawk.decoder_plots import plot_rates_dose_and_spectrum
-from hawk.dos import (
+from hawk.analysis.spectrum import (
     HI_GAIN_WIDTH,
     SPECTRUM_HEADER,
-    WHOLE_FILE,
-    cumulative_dose,
     join,
     merge,
     read_accumulated,
     spectrum,
     spectrum_lines,
 )
-from hawk.hwk2dat import table as text_of_the_table
-from hawk.spect2 import TABLE
-from hawk.spect2 import spectra as text_of_the_spectra
-from hawk.table import data_rows, lo_gain_width, record, write
+from hawk.figures.decoder_plots import plot_rates_dose_and_spectrum
+from hawk.formats.binary import SPECTRUM, read, unpack
+from hawk.formats.hwk2dat import table as text_of_the_table
+from hawk.formats.spect2 import TABLE, WHOLE_FILE
+from hawk.formats.spect2 import spectra as text_of_the_spectra
+from hawk.formats.table import cumulative_dose, data_rows, lo_gain_width, record, write
 
 JOULE_PER_KEV = 1.602176634e-16
 METRE_PER_MICROMETRE = 1e-6

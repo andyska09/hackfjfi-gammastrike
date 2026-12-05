@@ -3,12 +3,12 @@ import pathlib
 import numpy as np
 import pytest
 
-from hawk.binary import SPECTRUM, read, records, unpack
-from hawk.decoder import HIGH_LET_BORDER, dose, process
-from hawk.dos import HI_GAIN_WIDTH, WHOLE_FILE, merge, spectrum
-from hawk.hwk2dat import table
-from hawk.spect2 import LINES, TABLE, spectra
-from hawk.table import data_rows, record
+from hawk.analysis.decoder import HIGH_LET_BORDER, dose, process
+from hawk.analysis.spectrum import HI_GAIN_WIDTH, merge, spectrum
+from hawk.formats.binary import SPECTRUM, read, records, unpack
+from hawk.formats.hwk2dat import table
+from hawk.formats.spect2 import LINES, TABLE, WHOLE_FILE, spectra
+from hawk.formats.table import data_rows, record
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 ASSIGNMENT = ROOT / "assignments" / "2"

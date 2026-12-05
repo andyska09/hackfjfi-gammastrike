@@ -3,8 +3,8 @@ import pathlib
 import numpy as np
 import pytest
 
-from hawk.dos import HI_GAIN_WIDTH, merge, read_accumulated, spectrum
-from hawk.table import data_rows, lo_gain_width, record
+from hawk.analysis.spectrum import HI_GAIN_WIDTH, merge, read_accumulated, spectrum
+from hawk.formats.table import data_rows, lo_gain_width, record
 
 RESULTS = pathlib.Path(__file__).resolve().parents[1] / "results" / "4_dos_programs"
 ASSIGNMENT = pathlib.Path(__file__).resolve().parents[1] / "assignments" / "2"
@@ -74,7 +74,7 @@ def test_the_spectra_before_and_after_the_hv_fault_hold_the_total_counts_within_
 
 
 def test_the_dose_distribution_on_logarithmic_bins_has_area_one_and_no_spike_at_its_end():
-    from hawk.dos_plots import dose_distribution_on_log_bins
+    from hawk.figures.dos_plots import dose_distribution_on_log_bins
 
     edges, share = dose_distribution_on_log_bins(merged_spectrum_of_the_file())
     assert np.sum(share * np.diff(np.log(edges))) == pytest.approx(1.0, rel=1e-5)

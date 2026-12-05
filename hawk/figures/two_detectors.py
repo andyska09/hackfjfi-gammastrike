@@ -6,9 +6,9 @@ import matplotlib.dates as mdates
 import numpy as np
 from matplotlib.figure import Figure
 
-from hawk.comparison import WHITE_BOX
-from hawk.dos import Spectrum
-from hawk.dos_plots import LOWEST_LINEAL_ENERGY, edges
+from hawk.analysis.spectrum import Spectrum
+from hawk.figures.comparison import WHITE_BOX
+from hawk.figures.dos_plots import LOWEST_LINEAL_ENERGY, edges
 
 COLORS = ("#6a4ce2", "#008a17")
 DOSE_RATE, DOSE_EQUIVALENT_RATE, CUMULATIVE_HIGH_LET_DOSE = 0, 1, 4
@@ -143,7 +143,7 @@ def compare(folder, first_name, second_name):
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Compare two detectors on one flight, from the results of hawk.decoder. Move the clock of the "
+        description="Compare two detectors on one flight, from the results of hawk.analysis.decoder. Move the clock of the "
         "first detector to the clock of the second one, and draw both in one figure, comparison.png."
     )
     parser.add_argument("folder", type=Path, help="the folder with the results, for example results/5_decoder")

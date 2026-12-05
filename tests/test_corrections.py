@@ -4,8 +4,8 @@ from dataclasses import replace
 
 import pytest
 
-from hawk.corrections import EARTH_RADIUS_KM, angle_between, correct, correct_dose, direction, fill_gaps
-from hawk.table import data_rows, high_voltage_setpoint, record
+from hawk.analysis.corrections import EARTH_RADIUS_KM, angle_between, correct, correct_dose, direction, fill_gaps
+from hawk.formats.table import data_rows, high_voltage_setpoint, record
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TASK1 = ROOT / "assignments" / "2" / "task1"

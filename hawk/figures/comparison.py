@@ -11,8 +11,8 @@ from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 from matplotlib.ticker import LogLocator, MaxNLocator
 
-from hawk.corrections import SPEED_LIMIT_KMH, TEMPERATURE_BAND, VOLTAGE_BAND
-from hawk.plots import (
+from hawk.analysis.corrections import SPEED_LIMIT_KMH, TEMPERATURE_BAND, VOLTAGE_BAND
+from hawk.figures.plots import (
     AXIS,
     DOSE_COLOR,
     DOSE_EQUIVALENT_COLOR,

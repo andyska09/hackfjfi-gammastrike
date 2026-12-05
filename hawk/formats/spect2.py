@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 
-from hawk.binary import (
+from hawk.formats.binary import (
     BEGIN_OF_DATA,
     DATE_AT,
     END_OF_DATA,
@@ -25,6 +25,7 @@ MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", 
 DATE = re.compile(rf"[0-3]\d({'|'.join(MONTHS)})\d\d")
 CLOCK = re.compile(r"[0-2]\d:[0-5]\d")
 TABLE, LINES = "t", "l"
+WHOLE_FILE = "01jan00 00:00 31dec99 23:59"
 RULE = "-" * 32 + "|" + "-" * 28
 HEADER_OF_THE_TABLE = (
     "",

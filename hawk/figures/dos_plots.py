@@ -6,9 +6,9 @@ from matplotlib.figure import Figure
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
 
-from hawk.comparison import FAULTS, VOLTAGE_COLOR, WHITE_BOX, shade
-from hawk.corrections import VOLTAGE_BAND, runs
-from hawk.plots import DOSE_COLOR, DOSE_EQUIVALENT_COLOR, INK, QUIET_INK
+from hawk.analysis.corrections import VOLTAGE_BAND, runs
+from hawk.figures.comparison import FAULTS, VOLTAGE_COLOR, WHITE_BOX, shade
+from hawk.figures.plots import DOSE_COLOR, DOSE_EQUIVALENT_COLOR, INK, QUIET_INK
 
 HI_GAIN_COLOR, LO_GAIN_COLOR = "#ee7fac", "#008a17"
 LOWEST_LINEAL_ENERGY = 0.1

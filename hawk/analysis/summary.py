@@ -3,7 +3,7 @@ import statistics
 from collections import Counter
 from pathlib import Path
 
-from hawk.table import data_rows
+from hawk.formats.table import data_rows
 
 FIELDS = [
     "local time",

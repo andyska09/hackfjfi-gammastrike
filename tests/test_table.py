@@ -2,7 +2,7 @@ import pathlib
 
 import pytest
 
-from hawk.table import COLUMNS, convert, dat_line, data_rows, record
+from hawk.formats.table import COLUMNS, convert, dat_line, data_rows, record
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TASK1 = ROOT / "assignments" / "2" / "task1"

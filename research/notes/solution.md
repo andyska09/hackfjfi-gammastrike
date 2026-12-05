@@ -140,7 +140,7 @@ $$
 | $n_c$ | the longest run of one temperature, or of one high voltage, without a fault | 60 data rows | ours |
 | $\Delta U$ | $\lvert U \rvert - \lvert U_s \rvert$, with the high voltage setpoint $U_s$. It counts as 0 in a data row without a voltage section | | |
 | $\Delta T$ | the temperature minus the median temperature of all data rows. It counts as 0 in a data row without a temperature section | | |
-| $b_U$ | the largest $\lvert \Delta U \rvert$ without a fault | 2 V | ours |
+| $b_U$ | the largest $\lvert \Delta U \rvert$ without a fault. At $\lvert \Delta U \rvert = b_U$, the factor $1 + k\,g_U\,b_U$ of the voltage correction is 1.03: a change of 3 % in the dose above the gamma cutoff | 2 V | ours |
 | $b_T$ | the largest $\lvert \Delta T \rvert$ without a fault | 2 °C | ours |
 | $k$ | the change of the dose per shift of the alpha peak | 0.15 per keV/µm | task text |
 | $t$, $t_0$, $t_1$ | the time of the data row, of the GPS fix before the gap and of the GPS fix after it | | |

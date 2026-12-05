@@ -15,7 +15,7 @@ from matplotlib.figure import Figure
 from matplotlib.ticker import LogLocator
 from scipy.stats import spearmanr
 
-from hawk.corrections import EARTH_RADIUS_KM, EVENT_QUALITY_FACTOR
+from hawk.analysis.corrections import EARTH_RADIUS_KM, EVENT_QUALITY_FACTOR
 
 INK, QUIET_INK, GRID, AXIS = "#191919", "#666666", "#e7e7e7", "#c2c2c2"
 OCEAN, LAND, COAST = "#f9f9f9", "#e7e7e7", "#9c9c9c"

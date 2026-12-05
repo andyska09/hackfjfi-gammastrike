@@ -2,7 +2,7 @@ import pathlib
 
 import numpy as np
 
-from hawk.spectra import peak_centre, peak_centres, peak_shift_per_unit, read_spectra
+from hawk.analysis.spectra import peak_centre, peak_centres, peak_shift_per_unit, read_spectra
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 VOLTAGE = ROOT / "assignments" / "2" / "spectra_voltage_dependence.dat"

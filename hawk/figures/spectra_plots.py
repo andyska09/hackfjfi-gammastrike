@@ -5,8 +5,8 @@ import numpy as np
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from hawk.plots import AXIS, DOSE_COLOR, GRID, INK, QUIET_INK
-from hawk.spectra import peak_centres, peak_slope, read_spectra
+from hawk.analysis.spectra import peak_centres, peak_slope, read_spectra
+from hawk.figures.plots import AXIS, DOSE_COLOR, GRID, INK, QUIET_INK
 
 TARGET_PEAK = 129.0
 HI_GAIN_TOP = 25.5
