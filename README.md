@@ -9,9 +9,9 @@
   faulty data, and figures.
 
 This is team GammaStrike's entry for HackFJFI 2026, Task 2, "Aviation Microdosimetry"
-([assignments/2/ASSIGNMENT.md](assignments/2/ASSIGNMENT.md)). The Python package `hawk/` reads the data of the Hawk
-detector, corrects its faults and draws figures. The Hawk is a TEPC (tissue-equivalent proportional counter): a small
-gas chamber that measures how much energy radiation leaves in a volume that acts like a tiny piece of human tissue.
+([assignments/2/ASSIGNMENT.md](assignments/2/ASSIGNMENT.md)). The Hawk is a TEPC (tissue-equivalent proportional
+counter): a small gas chamber that measures how much energy radiation leaves in a volume that acts like a tiny piece of
+human tissue.
 
 **You have a binary file of the Hawk (for example `E0001011.200`)? Run this from the repo root:**
 
@@ -19,7 +19,7 @@ gas chamber that measures how much energy radiation leaves in a volume that acts
 uv run python -m hawk.analysis.decoder E0001011.200 my_results
 ```
 
-It needs no other program. It writes these files to `my_results/`:
+It writes these files to `my_results/`:
 
 - `E0001011.hw2`: the text table, as the manufacturer's `HWK2DAT.EXE` prints it.
 - `E0001011.sp2`: the spectra, as the manufacturer's `SPECT2.EXE` prints them.
