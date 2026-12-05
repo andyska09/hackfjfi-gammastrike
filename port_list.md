@@ -9,26 +9,24 @@ Port by hand. Read their file, then edit my file. Do not use `git merge`.
 - Keep what only my code has. The lines name it.
 - Do not copy their `results/`. Make the results again with `uv run python -m hawk.all` after the port.
 - Three subagents checked every line against the code of both sides. They read the code. They ran nothing.
-- Items 1 to 14 are ported and are not in this list: the look of the figures and the dashboard. The list starts at item 15.
+- Items 1 to 14, 17 and 18 are ported and are not in this list: the look of the figures, the dashboard and the flight GIF. The list starts at item 15.
 
 ## Decisions for Ondřej
 
 Decided by Ondřej: my method in all four. Do not port their method.
 
-- Item 21: their new fault finders change the corrected numbers of task 1.
+- Item 21: their new fault finders change the corrected numbers of task 1. One exception, decided by Ondřej: `voltage_startup` is ported, with its test and its line in the spec.
 - Item 31: the dose per event, `MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE`. Theirs is 1.32049e-5, from a fit. Mine is 1.30557e-5, from the sphere.
 - Item 33: the merge of the two spectra. Theirs joins at 25.5 keV/µm and holds the exact total of events. Mine joins at 22.5 and holds the total within 0.2 %.
 - Item 33: without DOSBox-X, my `hawk/all.py` skips sub-task 4. Theirs draws from the stored `.hw2` and `.sp2` files.
 
 ## The steps of `hawk/all.py`
 
-15. `hawk/all.py` → `hawk/all.py`: mine exists and is different. Mine calls functions, theirs starts `python -m`. Do not copy. Add `write_route(flight, out / f"{dat.stem}_route.geojson")` to `plot_flight`. Add the step of items 17, 23, 26, 28 and 35 when that item is ported. A step that reads a file needs a wrapper function, like `plot_flight`.
+15. `hawk/all.py` → `hawk/all.py`: mine exists and is different. Mine calls functions, theirs starts `python -m`. Do not copy. Add `write_route(flight, out / f"{dat.stem}_route.geojson")` to `plot_flight`. Add the step of items 23, 26, 28 and 35 when that item is ported. A step that reads a file needs a wrapper function, like `plot_flight`.
 16. `tests/test_all.py` → same: mine exists. Port nothing. Their two tests check `(module, arguments)` pairs and `--stored`, and my `steps` has neither.
 
 ## New figures and tests of the physics
 
-17. `hawk/flight_gif.py` → new `hawk/figures/flight_gif.py`: animation of the flight, `task1_full_corrected_flight.gif`. Step in `hawk/all.py`, after "3 plot task1_full_corrected.dat", in a wrapper function: `write_gif(read_dat(corrected), corrected.name, corrections / f"{corrected.stem}_flight.gif")`.
-18. `tests/test_flight_gif.py` → new: copy, fix the three imports.
 19. `hawk/table.py` → `hawk/formats/table.py`: new fields `peak` and `dose_equivalent_unit` in `Record` and `record`. Item 21 needs them. Two new properties and two new columns of the full file, after `dead_time_correction`: `dose_rate_dead_time_corrected`, `dose_equivalent_rate_dead_time_corrected`. No clash: `read_table` reads by column name, `read_dat` reads the first 6 columns. Keep my `cumulative_dose`.
 20. `tests/test_table.py` → same: one new test, of the two new columns. Three expected values change: the full line and the header get the two new columns, and the correction at 07:03:28 starts with `dead_time_recomputed`. The last one needs item 21.
 21. `hawk/corrections.py` → `hawk/analysis/corrections.py`: **decided: do not port.** 7 new fault finders in `correct`: constant `hv_current`, `altitude_spikes`, `dead_time_off_the_law`, `peak_fields`, `gamma_above_dose`, `quality_factor_below_one`, `unit_switches`. These change my numbers: `wrong_speed` in `fast_steps` (the speed section grows from 46 to 144 rows), `voltage_startup` and `outside_calibrated_range` in `correct_dose` (those rows stay uncorrected), the dead time factor made again from the law, the filled altitude. Needs item 19.

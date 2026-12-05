@@ -12,6 +12,7 @@ from hawk.analysis import decoder
 from hawk.analysis.spectra import peak_shift_per_unit, read_spectra
 from hawk.figures.comparison import plot_comparison, read_table
 from hawk.figures.dashboard import write_dashboard
+from hawk.figures.flight_gif import write_gif
 from hawk.figures.plots import plot_dashboard, plot_globe, plot_map, read_dat
 from hawk.figures.spectra_plots import plot_spectra
 from hawk.figures.two_detectors import compare
@@ -34,6 +35,10 @@ def plot_flight(dat, out):
     plot_map(flight, dat.name, out / f"{dat.stem}_map.png")
     plot_dashboard(flight, dat.name, out / f"{dat.stem}_dashboard.png")
     plot_globe(flight, dat.name, out / f"{dat.stem}_globe.html")
+
+
+def animate_flight(dat):
+    write_gif(read_dat(dat), dat.name, dat.with_name(f"{dat.stem}_flight.gif"))
 
 
 def compare_with_the_uncorrected(uncorrected, corrected, sections):
@@ -60,6 +65,7 @@ def steps(root, have_dosbox):
             partial(convert_and_correct, TASK1, corrected),
         ),
         ("3 plot task1_full_corrected.dat", partial(plot_flight, corrected, corrections)),
+        ("3 animate task1_full_corrected.dat", partial(animate_flight, corrected)),
         (
             "3 compare task1_full.dat with task1_full_corrected.dat",
             partial(compare_with_the_uncorrected, full, corrected, sections),
