@@ -63,9 +63,7 @@ follow under `# TODOS`, and the ideas from the branches of the team under `# FRO
    the cumulative high-LET dose of 0.298 µGy. Both numbers are read from the figures. The burst is probably
    not radiation: its largest data row holds 57,482 events, and the other detector on the flight counts 549
    events in the data row that pairs with it.
-2. **The decoder does not check the checksum of a record.** [binary.py](../../hawk/binary.py) only writes a
-   checksum, for the records that it changes. A damaged record passes without a message.
-3. **The two cumulative doses differ, with no word why.** The dose as written ends at 4.6 µGy, and the dose
+2. **The two cumulative doses differ, with no word why.** The dose as written ends at 4.6 µGy, and the dose
    from the spectra at 3.6 µGy, about a fifth lower. The detector adds dose below 10 keV/µm, and we do not
    know its rule (to-do 7). The figure does not say so.
 
@@ -93,9 +91,8 @@ Sorted by importance. A fix from the list above is not repeated here.
    binary files. The task asks for `E1906211.222`. Of `E0001011` and `D2103241`, only `.hw2` and `.sp2` are
    needed, as the DOS reference of `tests/test_decoder.py`. Ondřej decides: keep only these, or move them to
    `tests/reference/`.
-5. **Three things that were proposed and not built:** a $y \cdot d(y)$ panel in the S5 figure, a test of $k$
-   against the written dose above 10 keV/µm, and a test for a damaged file. A new test of S5 needs Ondřej's
-   yes.
+5. **Two things that were proposed and not built:** a $y \cdot d(y)$ panel in the S5 figure, and a test of $k$
+   against the written dose above 10 keV/µm. A new test of S5 needs Ondřej's yes.
 6. **Improvements of S5.** They wait for Ondřej's word.
    - Label the lo-gain channels with their real width.
    - Give the dose with the dead time factor, next to the dose as written. The factor follows

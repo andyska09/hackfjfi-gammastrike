@@ -3,7 +3,7 @@ import pathlib
 import numpy as np
 import pytest
 
-from hawk.binary import SPECTRUM, read, unpack
+from hawk.binary import SPECTRUM, read, records, unpack
 from hawk.decoder import HIGH_LET_BORDER, dose, process
 from hawk.dos import HI_GAIN_WIDTH, WHOLE_FILE, merge, spectrum
 from hawk.hwk2dat import table
@@ -73,3 +73,17 @@ def test_high_let_dose_counts_the_channels_with_their_middle_above_the_border(
     merged = merge(spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, width_of_the_lo_gain))
     by_hand = MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE * sum(above_the_border.values())
     assert dose(merged, above=HIGH_LET_BORDER) == pytest.approx(by_hand, rel=1e-5)
+
+
+def test_a_changed_byte_breaks_the_checksum_of_its_record():
+    data = bytearray((ASSIGNMENT / LAB_FILE).read_bytes())
+    data[15000] ^= 0xFF
+    with pytest.raises(SystemExit, match="checksum"):
+        records(bytes(data))
+
+
+def test_a_lost_record_breaks_the_sequence_of_the_records():
+    data = (ASSIGNMENT / LAB_FILE).read_bytes()
+    lost = records(data)
+    with pytest.raises(SystemExit, match="sequence"):
+        records(b"".join(lost[:40] + lost[41:]))

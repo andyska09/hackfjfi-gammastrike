@@ -8,7 +8,7 @@ SPECTRUM, OLD_SPECTRUM = 0x1A, 0xBA
 ONE_VALUE = (0xAA, 0x9A, 0x4A, 0x3A)
 WITH_LENGTH = (BEGIN_OF_DATA, TIME, TEXT, *ROW_PARTS, SPECTRUM, OLD_SPECTRUM)
 
-RUN_ID_AT, LENGTH_AT, CHECKSUM_AT, PAYLOAD_AT = 1, 3, 5, 7
+RUN_ID_AT, SEQUENCE_AT, LENGTH_AT, CHECKSUM_AT, PAYLOAD_AT = 1, 2, 3, 5, 7
 ONE_VALUE_LENGTH = 3
 VERSION_AT, VERSION = 24, 2
 LOCAL_TIME_AT, DATE_AT = 20, 29
@@ -31,14 +31,29 @@ def length_of_the_record(data, start):
     return length
 
 
+def checksum(record):
+    return (sum(record[:CHECKSUM_AT]) + sum(record[PAYLOAD_AT:])) & 0xFFFF
+
+
+def check(record, start, sequence):
+    if record[0] in ONE_VALUE:
+        return sequence
+    if checksum(record) != int.from_bytes(record[CHECKSUM_AT:PAYLOAD_AT], "little"):
+        raise SystemExit(f"damaged binary file: the checksum of the record at byte {start} does not match")
+    if record[0] != BEGIN_OF_DATA and sequence is not None and record[SEQUENCE_AT] != (sequence + 1) % 256:
+        raise SystemExit(f"damaged binary file: the record at byte {start} breaks the sequence of the records")
+    return record[SEQUENCE_AT]
+
+
 def records(data):
-    found, start = [], 0
+    found, start, sequence = [], 0, None
     while start < len(data):
         if data[start] == END_OF_DATA:
             return found + [data[start:]]
         end = start + length_of_the_record(data, start)
         if end > len(data):
             raise SystemExit(f"damaged binary file: the record at byte {start} ends after the end of the file")
+        sequence = check(data[start:end], start, sequence)
         found.append(data[start:end])
         start = end
     return found
@@ -49,8 +64,7 @@ def text(record, start=PAYLOAD_AT):
 
 
 def with_checksum(record):
-    checksum = (sum(record[:CHECKSUM_AT]) + sum(record[PAYLOAD_AT:])) & 0xFFFF
-    return record[:CHECKSUM_AT] + checksum.to_bytes(2, "little") + record[PAYLOAD_AT:]
+    return record[:CHECKSUM_AT] + checksum(record).to_bytes(2, "little") + record[PAYLOAD_AT:]
 
 
 def as_version_2(record):
