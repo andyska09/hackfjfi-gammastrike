@@ -1,8 +1,7 @@
 # research/ — notes, papers and the reference code
 
 - `notes/` — working notes. `solution.md` is the solution spec, and `spec_rules.md` says
-  how to write it. `fixes.md` is the list of open work: the fixes of each task and the
-  to-dos, sorted by importance. `experiment_logs/` holds
+  how to write it. `experiment_logs/` holds
   the experiments, one file each. `literature/` holds the studies of the topics of
   our task. `learning/` holds explainers of the theory. Its `term_list.md` holds the
   words that we use, each with one meaning.
