@@ -1,4 +1,12 @@
-# GammaStrike: tools for the Hawk TEPC detector
+# GammaStrike: a replacement for the DOS tools of the Hawk TEPC detector
+
+**The Python package `hawk/` replaces the manufacturer's DOS programs `HWK2DAT.EXE` and `SPECT2.EXE`.**
+
+- It reads the binary files of the Hawk directly. It needs no DOS, no emulator and no other program.
+- It runs on any system with Python, and one file takes about 2 seconds.
+- It writes the same bytes as the two DOS programs for the three binary files of the assignment. The tests check this.
+- It does more than the DOS programs: dose rates over time, the high-LET dose, one merged spectrum, corrections of
+  faulty data, and figures.
 
 This is team GammaStrike's entry for HackFJFI 2026, Task 2, "Aviation Microdosimetry"
 ([assignments/2/ASSIGNMENT.md](assignments/2/ASSIGNMENT.md)). The Python package `hawk/` reads the data of the Hawk
@@ -57,14 +65,16 @@ Rebuild all results of the assignment from `assignments/2/` in one command:
 uv run python -m hawk.all
 ```
 
-It writes `results/`. Only sub-task 4 needs DOSBox-X. Without DOSBox-X, the command skips sub-task 4, says so, and runs
-all other steps.
+It writes `results/`. Sub-task 4 runs the manufacturer's DOS programs in DOSBox-X. Without DOSBox-X, our own decoder
+stands in for them and the command says so. Our decoder writes the same bytes as the DOS programs, and the tests check
+this.
 
 Other commands:
 
 ```bash
-# A binary file with the manufacturer's DOS programs. Needs DOSBox-X on the PATH (macOS: brew install dosbox-x).
+# A binary file with the manufacturer's DOS programs, in DOSBox-X (macOS: brew install dosbox-x).
 # The code copies HWK2DAT.EXE and SPECT2.EXE from assignments/2/, so they must stay there.
+# Without DOSBox-X on the PATH, our own decoder writes the outputs of the two programs.
 uv run python -m hawk.dos E1906211.222 out
 
 # A text table (from HWK2DAT.EXE, or the .hw2 of the decoder) to a .dat file.
@@ -100,7 +110,7 @@ hawk/          our code
   analysis/    the physics
   figures/     draws figures and pages
   all.py       rebuilds all results
-  dos.py       runs the DOS programs in DOSBox-X
+  dos.py       runs the DOS programs in DOSBox-X, or our decoder without it
 results/       what the code writes, one folder per sub-task, and the dashboard
 research/      notes; research/notes/solution.md is the method
 tests/         the tests
