@@ -20,7 +20,7 @@ so the binary files say nothing about its faults. The first probes of the data a
 | S2: the map, the dose rate and the dose equivalent rate over time (first draft done) | the dose rate follows the altitude |
 | S3: faults in `task1` and their corrections | real GPS fixes that we hide and fill again, the straight line through the positions of the alpha peak, and a fault that we plant into clean rows of `task1` |
 | S4: `E1906211.222` through the DOS programs | the merged spectrum holds the total counts and the gamma counts that the detector wrote |
-| S5: our own decoder for the binary files | the S4 outputs, value for value |
+| S5: our own decoder for the binary files | the outputs of the DOS programs, byte for byte |
 
 ## S2: plots
 
@@ -38,22 +38,53 @@ files of `results/4_dos_programs/`. The method is in [solution.md](solution.md).
 
 - The command needs DOSBox-X on the machine: `brew install dosbox-x`.
 - The file has no alpha peak, so the check is a count check.
-- The other two binary files come with S5: their outputs are the reference for S5. In `D2103241.243` the
-  lo-gain sits about 9 keV/µm above the hi-gain, so the join of S4 does not fit it.
+- `hawk/dos.py` also runs on the other two binary files. Their outputs in `results/4_dos_programs/` are
+  the reference for S5.
 - After S5 and the README: one spectrum before the HV drop at 12:27 and one after it.
 - Open: the plot of $y \cdot d(y)$ shows each channel. Ondřej decides on the real plot if the channels get
   grouped.
 
 ## S5: our decoder
 
-1. Read the records: type, run id, sequence number, length, checksum and payload. Check every
-   checksum.
-2. Decode each record type: text, the values per minute, and the spectra (256 + 1024
-   channels, packed).
-3. Compute the dose from the spectra: $D = k \sum n_i y_i$ and $H = k \sum n_i y_i Q(y_i)$.
-   The high-LET dose is the same sum over $y_i > 25.6$ keV/µm only. $D$ must equal the dose
-   that the detector wrote, but the probes left one factor unknown: find it.
-4. Bonus: the same for `D2103241.243`, which writes another version of the format.
+**Status:** built for `E0001011.200` and for the bonus file `D2103241.243`. The method is in
+[solution.md](solution.md). The study of the two DOS programs is in
+[dos_programs.md](literature/dos_programs.md).
+
+| command | result |
+|:--|:--|
+| `hawk/hwk2dat.py` | the text table, byte for byte as `HWK2DAT.EXE` prints it |
+| `hawk/spect2.py` | the spectra, byte for byte as `SPECT2.EXE` prints them |
+| `hawk/decoder.py` | the five files of one binary file in `results/5_decoder/` |
+| `hawk/two_detectors.py` | `results/5_decoder/comparison.png` |
+
+What we found:
+
+- The DOS programs hold no physics. They print text that the detector wrote, and they add up counts.
+- Both DOS programs refuse `D2103241.243`, because it has the format before version 2.0. One added byte and
+  389 changed type bytes make them read it. `hawk/dos.py` does this by itself.
+- In `D2103241.243` a lo-gain channel is 1.0 keV/µm wide. With that width, the lo-gain fits the hi-gain at
+  the join.
+- The factor $k$: above 10 keV/µm, the dose that the detector wrote is $k \sum n_i y_i$ with the $k$ of a
+  sphere of 12.5 cm. This holds within 0.5 % in both E files, and within 3 % in `D2103241.243`. Below
+  10 keV/µm the detector writes more dose than this sum: 3 % more in `E1906211.222`, 31 % more in
+  `E0001011.200`, 59 % more in `D2103241.243`.
+- `E0001011.200` and `D2103241.243` are two detectors on one flight. Their dose rates correlate with
+  $r$ = 0.90. Their cumulative high-LET doses are 0.298 and 0.320 µGy.
+- The burst in `E0001011.200`: 57,482 events in the data row of 17:46:23. The other detector counts 549
+  events in the data row that the row shift pairs with it.
+- The short records: each data row has 15 of them, one per step of 4 s. Each holds a dose in Gy:
+  $10^{w/2048 - 15}$. The type holds the parity of $w$: `AA` for an even number of 1 bits, `9A` for an odd
+  number. In `E1906211.222`, the 15 doses of a data row sum to the dose of that data row, within 0.2 %. In the
+  two flight files, only the sums over the whole file agree, within 1 %.
+
+Open, after Ondřej says so:
+
+1. Check the checksum of every record, and report each bad record.
+2. Label the lo-gain channels with their real width.
+3. Give the dose with the dead time factor, next to the dose as written.
+4. Give the dose of each step of 4 s from the short records.
+5. Mark odd data rows, for example the burst.
+6. Find the rule by which the detector adds dose below 10 keV/µm.
 
 ## S3: faults
 

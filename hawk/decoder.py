@@ -1,0 +1,109 @@
+import argparse
+import math
+from pathlib import Path
+
+import numpy as np
+
+from hawk.binary import SPECTRUM, read, unpack
+from hawk.decoder_plots import plot_rates_dose_and_spectrum
+from hawk.dos import (
+    HI_GAIN_WIDTH,
+    SPECTRUM_HEADER,
+    WHOLE_FILE,
+    cumulative_dose,
+    join,
+    merge,
+    read_accumulated,
+    spectrum,
+    spectrum_lines,
+)
+from hawk.hwk2dat import table as text_of_the_table
+from hawk.spect2 import TABLE
+from hawk.spect2 import spectra as text_of_the_spectra
+from hawk.table import data_rows, lo_gain_width, record, write
+
+JOULE_PER_KEV = 1.602176634e-16
+METRE_PER_MICROMETRE = 1e-6
+MICROGRAY_PER_GRAY = 1e6
+DENSITY_OF_TISSUE_KG_PER_M3 = 1000.0
+DIAMETER_OF_THE_SPHERE_M = 0.125
+JOULE_PER_METRE_OF_ONE_KEV_PER_MICROMETRE = JOULE_PER_KEV / METRE_PER_MICROMETRE
+MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE = (
+    MICROGRAY_PER_GRAY
+    * 4
+    * JOULE_PER_METRE_OF_ONE_KEV_PER_MICROMETRE
+    / (math.pi * DENSITY_OF_TISSUE_KG_PER_M3 * DIAMETER_OF_THE_SPHERE_M**2)
+)
+HIGH_LET_BORDER = 25.6
+
+DOSE_HEADER = (
+    "# time [detector clock], dose_rate [uGy/h], dose_equivalent_rate [uSv/h], cumulative_dose [uGy], "
+    "cumulative_dose_of_the_spectra [uGy], cumulative_high_let_dose [uGy]"
+)
+
+
+def merged_spectra_of_the_minutes(records, width_of_the_lo_gain):
+    unpacked = [unpack(record) for record in records if record[0] == SPECTRUM]
+    return [
+        merge(spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, width_of_the_lo_gain))
+        for hi_gain, lo_gain in unpacked
+    ]
+
+
+def dose(merged, above=0.0):
+    lineal_energy = merged.lower_edge + merged.width / 2
+    counted = lineal_energy > above
+    return MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE * np.sum(merged.counts[counted] * lineal_energy[counted])
+
+
+def dose_lines(rows, cumulative):
+    return [
+        ", ".join(
+            [row.time.isoformat(), f"{row.dose_rate:.5f}", f"{row.dose_equivalent_rate:.5f}"]
+            + [f"{value:.6f}" for value in sums]
+        )
+        for row, sums in zip(rows, cumulative)
+    ]
+
+
+def process(binary, folder):
+    name = binary.stem
+    table, spectra = folder / f"{name}.hw2", folder / f"{name}.sp2"
+    folder.mkdir(parents=True, exist_ok=True)
+    records = read(binary)
+    table.write_bytes(text_of_the_table(records, binary.name.encode()))
+    spectra.write_bytes(text_of_the_spectra(records, binary.name, TABLE, *WHOLE_FILE.upper().split()))
+    rows = [record(row) for row in data_rows(table)]
+    accumulated = read_accumulated(spectra, lo_gain_width(table))
+    minutes = merged_spectra_of_the_minutes(records, lo_gain_width(table))
+    if len(minutes) != len(rows):
+        raise SystemExit(f"{binary} holds {len(minutes)} spectra, and its table has {len(rows)} data rows")
+    cumulative = np.column_stack(
+        [
+            cumulative_dose(rows)[:, 0],
+            np.cumsum([dose(minute) for minute in minutes]),
+            np.cumsum([dose(minute, above=HIGH_LET_BORDER) for minute in minutes]),
+        ]
+    )
+    merged = merge(accumulated.hi_gain, accumulated.lo_gain)
+    write(folder / f"{name}_dose.dat", [DOSE_HEADER] + dose_lines(rows, cumulative))
+    write(folder / f"{name}_spectrum.dat", [SPECTRUM_HEADER] + spectrum_lines(merged))
+    plot_rates_dose_and_spectrum(
+        rows, cumulative, accumulated, merged, join(accumulated.lo_gain), HIGH_LET_BORDER, name, folder / f"{name}.png"
+    )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="Decode a binary file of the Hawk without the DOS programs. Write the text table and the spectra "
+        "as HWK2DAT.EXE and SPECT2.EXE print them, the dose rate, the dose equivalent rate and the cumulative "
+        "high-LET dose over time, one merged spectrum, and one figure."
+    )
+    parser.add_argument("binary", type=Path, help="the binary file, for example assignments/2/E0001011.200")
+    parser.add_argument("folder", type=Path, help="the folder for the outputs, for example results/5_decoder")
+    args = parser.parse_args()
+    process(args.binary, args.folder)
+
+
+if __name__ == "__main__":
+    main()

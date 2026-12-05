@@ -8,12 +8,20 @@ from typing import NamedTuple
 
 import numpy as np
 
+from hawk.binary import read
 from hawk.dos_plots import plot_dose_and_spectrum
-from hawk.table import ASSIGNMENT, HOURS_PER_ROW, data_rows, high_voltage_setpoint, record, write
+from hawk.table import (
+    ASSIGNMENT,
+    HOURS_PER_ROW,
+    data_rows,
+    high_voltage_setpoint,
+    lo_gain_width,
+    record,
+    write,
+)
 
 HI_GAIN_WIDTH = 0.1
-LO_GAIN_WIDTH = 1.5
-JOIN = 22.5
+HIGHEST_JOIN = 22.5
 
 PROGRAMS = ("HWK2DAT.EXE", "SPECT2.EXE")
 WHOLE_FILE = "01jan00 00:00 31dec99 23:59"
@@ -45,8 +53,9 @@ def run_dos_programs(binary, table, spectra):
     if dosbox is None:
         raise SystemExit("DOSBox-X runs the DOS programs, and it is not installed: brew install dosbox-x")
     with tempfile.TemporaryDirectory() as work:
-        for source in [ASSIGNMENT / program for program in PROGRAMS] + [binary]:
-            shutil.copy(source, work)
+        for program in PROGRAMS:
+            shutil.copy(ASSIGNMENT / program, work)
+        (Path(work) / binary.name).write_bytes(b"".join(read(binary)))
         dos_lines = [
             f'MOUNT C "{work}"',
             "C:",
@@ -71,7 +80,7 @@ def spectrum(counts, width):
     return Spectrum(np.arange(len(counts)) * width, np.full(len(counts), width), np.array(counts))
 
 
-def read_accumulated(path):
+def read_accumulated(path, width_of_the_lo_gain):
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     minutes = [int(line.split()[1]) for line in lines if line.startswith("Accumulated")]
     if not minutes:
@@ -79,11 +88,15 @@ def read_accumulated(path):
     channels = [line.split("|") for line in lines if line.lstrip()[:1].isdigit() and " to " in line]
     lo_gain = [int(sides[0].split()[-1]) for sides in channels]
     hi_gain = [int(sides[1].split()[-1]) for sides in channels if len(sides) == 2]
-    return Accumulated(minutes[0], spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, LO_GAIN_WIDTH))
+    return Accumulated(minutes[0], spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, width_of_the_lo_gain))
+
+
+def join(lo_gain):
+    return HIGHEST_JOIN // lo_gain.width[0] * lo_gain.width[0]
 
 
 def merge(hi_gain, lo_gain):
-    fine, coarse = round(JOIN / HI_GAIN_WIDTH), round(JOIN / LO_GAIN_WIDTH)
+    fine, coarse = round(join(lo_gain) / HI_GAIN_WIDTH), round(join(lo_gain) / lo_gain.width[0])
     return Spectrum(*(np.concatenate([below[:fine], above[coarse:]]) for below, above in zip(hi_gain, lo_gain)))
 
 
@@ -110,7 +123,7 @@ def process(binary, folder):
     folder.mkdir(parents=True, exist_ok=True)
     run_dos_programs(binary, table, spectra)
     records = [record(row) for row in data_rows(table)]
-    accumulated = read_accumulated(spectra)
+    accumulated = read_accumulated(spectra, lo_gain_width(table))
     if accumulated.minutes != len(records):
         raise SystemExit(
             f"SPECT2.EXE added up {accumulated.minutes} minutes, "
@@ -121,7 +134,14 @@ def process(binary, folder):
     write(folder / f"{name}_dose.dat", [DOSE_HEADER] + dose_lines(records, cumulative))
     write(folder / f"{name}_spectrum.dat", [SPECTRUM_HEADER] + spectrum_lines(merged))
     plot_dose_and_spectrum(
-        records, cumulative, high_voltage_setpoint(table), accumulated, merged, JOIN, name, folder / f"{name}.png"
+        records,
+        cumulative,
+        high_voltage_setpoint(table),
+        accumulated,
+        merged,
+        join(accumulated.lo_gain),
+        name,
+        folder / f"{name}.png",
     )
 
 

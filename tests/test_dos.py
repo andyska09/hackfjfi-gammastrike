@@ -1,9 +1,10 @@
 import pathlib
 
 import numpy as np
+import pytest
 
-from hawk.dos import HI_GAIN_WIDTH, LO_GAIN_WIDTH, merge, read_accumulated, spectrum
-from hawk.table import data_rows, record
+from hawk.dos import HI_GAIN_WIDTH, merge, read_accumulated, spectrum
+from hawk.table import data_rows, lo_gain_width, record
 
 RESULTS = pathlib.Path(__file__).resolve().parents[1] / "results" / "4_dos_programs"
 TABLE, SPECTRA = RESULTS / "E1906211.hw2", RESULTS / "E1906211.sp2"
@@ -11,16 +12,16 @@ GAMMA_CUTOFF = 10.0
 TOTAL_LIMIT = 0.002
 
 
-def sorted_by_both_mcas(lineal_energies):
+def sorted_by_both_mcas(lineal_energies, width_of_the_lo_gain):
     hi_gain, lo_gain = np.zeros(256, dtype=int), np.zeros(1024, dtype=int)
     for lineal_energy in lineal_energies:
         hi_gain[min(int(lineal_energy / HI_GAIN_WIDTH), 255)] += 1
-        lo_gain[int(lineal_energy / LO_GAIN_WIDTH)] += 1
-    return spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, LO_GAIN_WIDTH)
+        lo_gain[int(lineal_energy / width_of_the_lo_gain)] += 1
+    return spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, width_of_the_lo_gain)
 
 
 def merged_spectrum_of_the_file():
-    accumulated = read_accumulated(SPECTRA)
+    accumulated = read_accumulated(SPECTRA, lo_gain_width(TABLE))
     return merge(accumulated.hi_gain, accumulated.lo_gain)
 
 
@@ -28,9 +29,15 @@ def counts_of_the_table(quantity):
     return sum(getattr(record(row), quantity) for row in data_rows(TABLE))
 
 
-def test_merged_spectrum_holds_each_event_once_in_the_channel_of_its_lineal_energy():
-    events = [0.05, 9.95, 22.45, 22.55, 24.05, 25.55, 129.0, 1535.0]
-    merged = merge(*sorted_by_both_mcas(events))
+@pytest.mark.parametrize(
+    "width_of_the_lo_gain, events",
+    (
+        (1.5, [0.05, 9.95, 22.45, 22.55, 24.05, 25.55, 129.0, 1535.0]),
+        (1.0, [0.05, 9.95, 21.95, 22.05, 24.05, 25.55, 129.0, 1023.5]),
+    ),
+)
+def test_merged_spectrum_holds_each_event_once_in_the_channel_of_its_lineal_energy(width_of_the_lo_gain, events):
+    merged = merge(*sorted_by_both_mcas(events, width_of_the_lo_gain))
     assert merged.counts.sum() == len(events)
     for lineal_energy in events:
         channel = np.flatnonzero(merged.lower_edge <= lineal_energy)[-1]

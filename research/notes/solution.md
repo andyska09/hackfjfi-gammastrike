@@ -237,7 +237,8 @@ The input is a binary file of the Hawk. The output has four parts:
 - the merged spectrum;
 - one figure.
 
-1. The manufacturer's two programs run in a DOS emulator, on a copy of the binary file. The first program
+1. The manufacturer's two programs run in a DOS emulator, on a copy of the binary file in the format of
+   version 2.0: see the section on the records. The first program
    prints the text table. The second program adds up the spectra of all data rows from 1 January of the
    year 00 to 31 December of the year 99. It prints the number and the counts of each channel of the
    hi-gain and of the lo-gain.
@@ -283,8 +284,8 @@ $$
 | $D_i$, $H_i$ | the dose and the dose equivalent of data row $i$ | | |
 | $F_i$ | the dead time factor of data row $i$ | | |
 | $q$ | the number of a channel in its MCA, from 0 | | |
-| $\delta$ | the width of a channel | 0.1 keV/µm in the hi-gain, 1.5 keV/µm in the lo-gain | [Meier et al. 2016](../papers/bibliography_index.md) |
-| $y_J$ | the join | 22.5 keV/µm | ours |
+| $\delta$ | the width of a channel | 0.1 keV/µm in the hi-gain. The header of the text table gives the width of the lo-gain: 1.5 keV/µm in version 2.0, 1.0 keV/µm in the format before it | [Meier et al. 2016](../papers/bibliography_index.md) |
+| $y_J$ | the join | the highest edge of a lo-gain channel that is not above 22.5 keV/µm: 22.5 keV/µm in version 2.0, 22.0 keV/µm in the format before it | ours |
 | $y_\gamma$ | the gamma cutoff | 10 keV/µm | the header of the text table |
 | $y$ | the lineal energy in the middle of a channel | | |
 | $r$ | each channel of the merged spectrum | | |
@@ -298,3 +299,166 @@ $$
 - The title gives the name of the binary file and the date of its first data row.
 - Check: the counts of the merged spectrum sum to the total counts of all data rows, within 0.2 %.
 - Check: the counts of the merged spectrum below $y_\gamma$ sum to the gamma counts of all data rows.
+
+## Binary file to records
+
+The input is a binary file of the Hawk. The output is the list of its records, in the format of version 2.0.
+
+A record with a length has five parts:
+
+| part | bytes of the record | value |
+|:--|:--|:--|
+| type | 0 | the kind of the record |
+| run id | 1 | the number of the run |
+| length | 3 and 4 | the number of bytes of the whole record, low byte first |
+| checksum | 5 and 6 | the sum of all other bytes of the record, modulo 65536, low byte first |
+| payload | from 7 on | texts, or the spectrum of one data row |
+
+| type | record | content |
+|:--|:--|:--|
+| 0A | begin of data | the time and the date of the start. Byte 24 holds the version of the format: 2 |
+| EA | text | one text |
+| 5A | time | the elapsed time, the time and the date of one data row |
+| 6A, 6B | part of a data row | one text with some of the values of the data row |
+| 1A | spectrum | the hi-gain and the lo-gain of one data row |
+| AA, 9A, 4A, 3A | one value | one number of 16 bits. This record is 3 bytes long: the type, then the number |
+| FF | end of data | the reading ends here |
+
+- A text is one byte with its length, then its characters.
+- A spectrum holds 1280 channels: the 256 channels of the hi-gain, then the 1024 channels of the lo-gain.
+  From byte 7 on, 160 words of 16 bits, low byte first, hold one code of 2 bits per channel, from the highest
+  bits of a word to its lowest bits. The codes 0, 1, 2 and 3 say that the counts of the channel take 0, 1, 2
+  and 4 bytes. The counts follow from byte 329 on, in the order of the channels, low byte first.
+- A binary file of the format before version 2.0 has a begin of data of 24 bytes, without the version, and
+  spectra of the type BA. The reading adds the version to the begin of data, gives each spectrum the type 1A,
+  and writes the checksum of each changed record again.
+- The reading stops, and names the byte, at a type outside the table, at a length below 7 bytes, and at a
+  record that ends after the end of the file.
+- The format comes from the machine code of the manufacturer's two programs and from runs of them: see the
+  [study of the two programs](literature/dos_programs.md).
+
+## Records to the text of the manufacturer's programs
+
+The input is the list of records of a binary file. The outputs are the text table of the manufacturer's first
+program and the spectra of its second program, byte for byte.
+
+The text table:
+
+| record | text |
+|:--|:--|
+| begin of data | one line with the time, the date and the run id, and one line that confirms version 2.0 |
+| text, before the first time record | one line with the text |
+| time | the first one writes the two header lines of the table. Each one ends the data row before it, and starts a data row with the time, the date and the elapsed time |
+| part of a data row | its text, at the end of the open data row |
+| end of data | one line |
+
+- Five fixed lines stand before the records. One of them names the binary file.
+- One fixed line follows the last record. It stands at the end of the last data row.
+- A line with a text record holds 255 characters at most.
+
+The spectra need a layout and a window: a first and a last minute.
+
+1. Each time record gives the minute of its data row: year, month, day, hour and minute, with two digits each.
+2. A data row is in the window if its minute lies from the first to the last minute of the window, both
+   included. The minutes compare as text, in the order year, month, day, hour, minute.
+3. The first spectrum after a time record in the window adds its counts to the sums of the hi-gain and of the
+   lo-gain.
+4. The reading ends at the first time record after the last minute of the window.
+
+| part of the output | content |
+|:--|:--|
+| first lines | the name of the binary file and the window |
+| records | two lines for each begin of data, and one line with the date and the minute of each data row in the window |
+| number | the number of data rows whose spectra are in the sums |
+| layout "table" | one line per lo-gain channel: its number, its range and its counts. The first 256 lines also hold one hi-gain channel each |
+| layout "lines" | the counts of the hi-gain, then the counts of the lo-gain, eight channels per line |
+
+- Check: for the three binary files of the task, the text table and the spectra of all data rows in the layout
+  "table" equal the outputs of the manufacturer's programs, byte for byte. The manufacturer's programs read
+  the binary file of the format before version 2.0 as the section on the records changes it.
+- Check: for the binary file of the calibration, the spectra of all data rows in the layout "lines", and the
+  spectra of a window of four minutes in both layouts, equal the outputs of the manufacturer's second
+  program, byte for byte.
+
+## Binary file to dose rates, high-LET dose and merged spectrum
+
+The input is a binary file of the Hawk. The output has five parts:
+
+- the text table;
+- the spectra of all data rows, in the layout "table";
+- the dose rate, the dose equivalent rate and three cumulative doses over time;
+- the merged spectrum of all data rows;
+- one figure.
+
+1. The section before writes the text table and the spectra from the records of the binary file.
+2. The first section reads the data rows of the text table.
+3. The section on the cumulative dose reads the spectra and merges them.
+4. Each data row has its own merged spectrum, from the spectrum record of that data row.
+5. The dose of a merged spectrum is the sum of the lineal energies of its events, times $k$.
+
+The doses have one line per data row:
+
+| column | unit | value |
+|:--|:--|:--|
+| time | clock of the detector | the date and the time of data row $j$ |
+| dose rate | µGy/h | $\dot D_j$, as the detector wrote it |
+| dose equivalent rate | µSv/h | $\dot H_j$, as the detector wrote it |
+| cumulative dose | µGy | $\sum_{i \le j} D_i$, as the detector wrote it |
+| cumulative dose of the spectra | µGy | $\sum_{i \le j} k \sum_r n_{ir}\,y_r$ |
+| cumulative high-LET dose | µGy | $\sum_{i \le j} k \sum_{y_r > y_L} n_{ir}\,y_r$ |
+
+$$
+k = \frac{4\,\varepsilon}{\pi\,\rho\,d^2}
+$$
+
+| symbol | meaning | value | source |
+|:--|:--|:--|:--|
+| $n_{ir}$ | the counts of channel $r$ of the merged spectrum of data row $i$ | | |
+| $y_r$ | the lineal energy in the middle of channel $r$ | | |
+| $y_L$ | the lower border of the high-LET dose | 25.6 keV/µm | the task text |
+| $k$ | the dose of one event of 1 keV/µm | 13.06 pGy | [Green et al. 1999](../papers/bibliography_index.md) |
+| $\varepsilon$ | the energy per path length of 1 keV/µm | $1.602 \cdot 10^{-10}$ J/m | |
+| $\rho$ | the density of tissue | 1000 kg/m³ | |
+| $d$ | the diameter of the sphere of the Hawk | 0.125 m | [data sheet of the manufacturer](https://www.fwt.com/detector/fw-ad1ds.htm) |
+
+The figure has three panels:
+
+| panel | content |
+|:--|:--|
+| rates | the dose rate and the dose equivalent rate over time, on a logarithmic axis |
+| cumulative dose | the three cumulative doses over time |
+| spectra | the merged spectrum in counts per keV/µm, on two logarithmic axes. The hi-gain and the lo-gain lie behind it. A line marks the join, and a band marks the lineal energies above $y_L$ |
+
+- The conversion stops if the number of spectrum records is not the number of data rows.
+- The two time panels share one time axis.
+- The title gives the name of the binary file and the date of its first data row.
+- Check: for the binary file of the calibration, the merged spectrum and the cumulative dose equal those of
+  the section on the cumulative dose.
+- Check: in each data row of the binary file of the format before version 2.0, the counts of the hi-gain sum
+  to the total counts that the detector wrote, and so do the counts of the lo-gain.
+- Check: for a spectrum with three events in the lo-gain, the high-LET dose is $k$ times the lineal energies
+  of the two events above $y_L$.
+
+## Two detectors to a figure
+
+The input is the output of the section before for two binary files of one flight. The output is one figure,
+on the clock of the second detector.
+
+1. A row shift $s$ pairs data row $i + s$ of the first detector with data row $i$ of the second detector.
+2. The row shift of the figure is the $s$ from −10 to 10 with the largest correlation $r$ between the values
+   of $\log \dot D$ of the paired data rows.
+3. The clock shift is the median, over the paired data rows, of the time of the second detector minus the
+   time of the first detector.
+4. Each time of the first detector moves by the clock shift.
+
+| panel | content |
+|:--|:--|
+| dose rate | $\dot D$ of both detectors over time, on a logarithmic axis |
+| dose equivalent rate | $\dot H$ of both detectors over time, on a logarithmic axis |
+| quality factor | $\dot H / \dot D$ of each data row of both detectors, as points on a logarithmic axis |
+| spectra | the merged spectra of both detectors in counts per keV/µm, on two logarithmic axes |
+| cumulative high-LET dose | the cumulative high-LET dose of both detectors over time, with its last value |
+
+- Each detector has one colour in all panels.
+- The three panels of the rates and of the quality factor share one time axis.
+- The title gives the clock shift and $r$.
