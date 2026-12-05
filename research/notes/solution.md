@@ -46,6 +46,9 @@ The full form has nine more columns:
   of the table above.
 - Check: in every data row, $\dot H / \dot D$ equals the quality factor $Q$ that the detector
   wrote, within the rounding of the printed numbers.
+- Check: $t$ is the same for every data row. The time from one data row to the next is 56 s
+  to 64 s, and 42 s for the last data row. For a time that is 10 % longer, $D$ is
+  0.6 % ± 0.6 % larger.
 
 ## Shift of the alpha peak
 
