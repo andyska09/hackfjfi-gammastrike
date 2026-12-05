@@ -74,6 +74,9 @@ the first probes of its data found.
   repository and the code in detail. Its headings are already in place.
 - The code is under MIT ([LICENSE](LICENSE)). [AI_USE.md](AI_USE.md) must say exactly
   which AI tools we used, for what and how.
+- `README.md` and `AI_USE.md` are placeholders until the last step of the project. I say
+  when that step starts. Take the state of the repo from
+  [solution.md](research/notes/solution.md) and [roadmap.md](research/notes/roadmap.md).
 - Each task scores in its own way. Read the evaluation part of its `ASSIGNMENT.md` before
   you plan the work.
 
