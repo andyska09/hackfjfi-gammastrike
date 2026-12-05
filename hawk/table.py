@@ -17,6 +17,9 @@ TOTAL_COUNTS, GAMMA_COUNTS = 20, 21
 DOSE, DOSE_UNIT, GAMMA_DOSE, GAMMA_DOSE_UNIT = range(22, 26)
 DOSE_EQUIVALENT, DOSE_EQUIVALENT_UNIT, QUALITY_FACTOR, DEAD_TIME_CORRECTION = range(26, 30)
 
+NO_DEAD_TIME_CORRECTION = 1.0
+LAST_WORD, WORD_OF_THE_WIDTH = -1, -3
+
 SIGN = {"N": 1, "S": -1, "E": 1, "W": -1}
 VOLT, MICROAMPERE, CELSIUS, METRE = {"V": 1.0}, {"uA": 1.0}, {"C": 1.0}, {"m": 1.0}
 MICROGRAY = {"pG": 1e-6, "nG": 1e-3, "uG": 1.0, "mG": 1e3, "nGy": 1e-3, "µGy": 1.0}
@@ -73,11 +76,24 @@ def without_empty_fields_from_the_dose_on(row):
     return row[:DOSE] + [field for field in row[DOSE:] if field]
 
 
-def high_voltage_setpoint(path):
+def number_in_the_header(path, name, word):
     for line in Path(path).read_text(encoding="utf-8").splitlines():
-        if "HvSetPoint" in line:
-            return float(line.split()[-1])
-    raise ValueError(f"{path} names no HvSetPoint")
+        if name in line:
+            return float(line.split()[word])
+    raise ValueError(f"{path} names no {name}")
+
+
+def high_voltage_setpoint(path):
+    return number_in_the_header(path, "HvSetPoint", LAST_WORD)
+
+
+def lo_gain_width(path):
+    return number_in_the_header(path, "Table 2, for low gain", WORD_OF_THE_WIDTH)
+
+
+def dead_time_correction(row):
+    written = row[DEAD_TIME_CORRECTION]
+    return float(written) if written.replace(".", "").isdigit() else NO_DEAD_TIME_CORRECTION
 
 
 def in_unit(row, value, unit, factors):
@@ -104,7 +120,7 @@ def record(row):
         gamma_counts=float(row[GAMMA_COUNTS]),
         gamma_dose_rate=in_unit(row, GAMMA_DOSE, GAMMA_DOSE_UNIT, MICROGRAY) / HOURS_PER_ROW,
         quality_factor=float(row[QUALITY_FACTOR]),
-        dead_time_correction=float(row[DEAD_TIME_CORRECTION]),
+        dead_time_correction=dead_time_correction(row),
     )
 
 

@@ -60,7 +60,7 @@ def plot_spectra(axes, accumulated, merged, join):
     hi_gain = accumulated.hi_gain
     for spectrum, color, label in (
         (hi_gain, HI_GAIN_COLOR, "hi-gain MCA, 0.1 keV/µm channels"),
-        (accumulated.lo_gain, LO_GAIN_COLOR, "lo-gain MCA, 1.5 keV/µm channels"),
+        (accumulated.lo_gain, LO_GAIN_COLOR, f"lo-gain MCA, {accumulated.lo_gain.width[0]:g} keV/µm channels"),
         (merged, INK, "merged spectrum"),
     ):
         axes.stairs(spectrum.counts / spectrum.width, edges(spectrum), baseline=None, color=color, label=label)
