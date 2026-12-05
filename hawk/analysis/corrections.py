@@ -135,6 +135,10 @@ def correct_dose(records, setpoint, voltage_shift, temperature_shift):
     by_temperature = [
         peak_shift(record.temperature - normal, TEMPERATURE_BAND, temperature_shift) for record in records
     ]
+    sections = []
+    if len(records) > 1 and by_voltage[0] and not by_voltage[1]:
+        by_voltage[0] = 0.0
+        sections.append(section(records, "voltage_startup", [0], "none"))
     for record, voltage, temperature in zip(records, by_voltage, by_temperature):
         if not voltage and not temperature:
             continue
@@ -143,7 +147,6 @@ def correct_dose(records, setpoint, voltage_shift, temperature_shift):
         record.dose_equivalent_rate = above_gamma_cutoff_rescaled(
             record.dose_equivalent_rate, record.gamma_dose_rate, scale
         )
-    sections = []
     for fault, shifts in (("voltage", by_voltage), ("temperature", by_temperature)):
         for indices in runs([shift != 0 for shift in shifts]):
             mark(records, indices, f"{fault}_corrected")

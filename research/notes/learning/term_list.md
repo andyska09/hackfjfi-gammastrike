@@ -70,6 +70,7 @@ These are the words that we use, each with one meaning. The
 | site | the tiny volume of tissue that the detector acts like: 2 µm across for the Hawk | µm |
 | solar modulation | the drop of GCR when the Sun is active | |
 | spectrum | a histogram of events over lineal energy | |
+| start-up | the first data row of a run, alone off the setpoint while the high voltage settles | |
 | TEPC | tissue-equivalent proportional counter | |
 | text table | the text that the manufacturer's first program prints from a binary file: a header, then one data row per minute | |
 | tissue-equivalent | made of nearly the same atoms as tissue, like A-150 plastic and TE gas | |

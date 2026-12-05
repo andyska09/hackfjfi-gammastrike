@@ -29,7 +29,7 @@ def test_finds_the_sections_of_task1():
     found = [(s.fault, s.first.time().isoformat(), s.last.time().isoformat(), s.rows, s.correction) for s in sections]
     assert found == [
         ("gps_gap", "03:00:11", "03:12:19", 13, "none"),
-        ("voltage", "03:00:11", "03:00:11", 1, "voltage_corrected"),
+        ("voltage_startup", "03:00:11", "03:00:11", 1, "none"),
         ("zero_fix", "03:12:19", "03:12:19", 1, "zero_fix_removed"),
         ("west_flag", "03:13:20", "03:47:02", 35, "longitude_flipped"),
         ("dose_event", "06:44:22", "07:56:01", 73, "none"),
@@ -88,3 +88,11 @@ def test_planted_voltage_drop_is_found_and_undone():
     sections = correct(records, SETPOINT, VOLTAGE_SHIFT, TEMPERATURE_SHIFT)
     assert [records[index].dose_rate for index in planted] == pytest.approx(truth)
     assert [s.rows for s in sections if s.fault == "voltage" and s.first == records[planted[0]].time] == [9]
+
+
+def test_the_first_row_alone_off_the_setpoint_is_a_start_up_and_keeps_its_dose():
+    records = task1_records()
+    logged = records[0].dose_rate
+    sections = correct(records, high_voltage_setpoint(TASK1), VOLTAGE_SHIFT, TEMPERATURE_SHIFT)
+    assert records[0].dose_rate == logged
+    assert ("voltage_startup", 1) in [(s.fault, s.rows) for s in sections]

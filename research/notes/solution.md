@@ -102,7 +102,8 @@ table, and the two shifts of the alpha peak. The output has two parts:
 | dose event | $\dot H / \dot D > \bar Q_e$ | none |
 | constant temperature | more than $n_c$ data rows in a row with the same temperature | none |
 | constant voltage | more than $n_c$ data rows in a row with the same high voltage | none |
-| voltage | $\lvert \Delta U \rvert > b_U$ | voltage corrected |
+| start-up | the first data row alone has $\lvert \Delta U \rvert > b_U$ | none |
+| voltage | $\lvert \Delta U \rvert > b_U$ in a data row outside the start-up section | voltage corrected |
 | temperature | $\lvert \Delta T \rvert > b_T$ | temperature corrected |
 
 A filled position lies on the great circle between the GPS fix before the gap and the GPS fix
@@ -153,7 +154,7 @@ $$
 | $\dot D'$, $\dot H'$ | the corrected dose rate and the corrected dose equivalent rate | | |
 
 - The order is: zero fixes, west flag, GPS gaps, speed, dose event, constant temperature,
-  constant voltage, voltage and temperature.
+  constant voltage, start-up, voltage and temperature.
 - The column of corrections holds the corrections of the data row in that order, with a `+`
   between them. A data row without a correction holds `none`.
 - The fold is the GPS fix with the largest longitude.
