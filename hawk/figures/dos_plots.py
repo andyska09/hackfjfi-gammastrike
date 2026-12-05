@@ -1,3 +1,5 @@
+"""Figure of the cumulative dose, the high voltage and the spectra of one detector file."""
+
 from types import SimpleNamespace
 
 import numpy as np
@@ -33,6 +35,8 @@ WIDE_PALE_LINE = {"linewidth": 3.5, "alpha": 0.3, "marker": "o", "markersize": 7
 
 
 def voltage_faults(records, setpoint, time):
+    """Find the runs of minutes where the high voltage is too far from the setpoint."""
+    # A minute is faulty when its voltage is outside the band around the setpoint.
     found = runs([abs(abs(row.high_voltage) - abs(setpoint)) > VOLTAGE_BAND for row in records])
     return SimpleNamespace(
         fault=["voltage"] * len(found),
@@ -42,6 +46,8 @@ def voltage_faults(records, setpoint, time):
 
 
 def plot_cumulative_dose(axes, time, cumulative, has_voltage_fault):
+    """Draw the cumulative dose and dose equivalent, as written and with the dead time factor."""
+    # Wide pale line: as written by the detector. Thin line: corrected.
     for as_written, corrected, color, label in DOSES:
         axes.plot(time, cumulative[:, as_written], color=color, **WIDE_PALE_LINE)
         axes.plot(time, cumulative[:, corrected], color=color, label=label, **THIN_LINE)
@@ -59,6 +65,7 @@ def plot_cumulative_dose(axes, time, cumulative, has_voltage_fault):
 
 
 def plot_high_voltage(axes, time, records, setpoint):
+    """Draw the high voltage over time with the allowed band around the setpoint."""
     band = {"color": VOLTAGE_COLOR, "linewidth": 0.8, "linestyle": "--"}
     for edge in (setpoint - VOLTAGE_BAND, setpoint + VOLTAGE_BAND):
         axes.axhline(edge, **band)
@@ -69,11 +76,14 @@ def plot_high_voltage(axes, time, records, setpoint):
 
 
 def edges(spectrum):
+    """Return the bin edges of a spectrum: all lower edges plus the upper edge of the last bin."""
     return np.append(spectrum.lower_edge, spectrum.lower_edge[-1] + spectrum.width[-1])
 
 
 def plot_spectra(axes, accumulated, merged, join, parts=(), panelled=True):
+    """Draw the hi-gain, lo-gain and merged spectra, and mark the join between the two MCAs."""
     hi_gain = accumulated.hi_gain
+    # Three curves: the two raw MCA spectra and the merged one.
     for spectrum, color, line, label in (
         (hi_gain, RAW_COLOR, {"linewidth": 2.4}, "hi-gain MCA, 0.1 keV/µm channels"),
         (
@@ -85,6 +95,7 @@ def plot_spectra(axes, accumulated, merged, join, parts=(), panelled=True):
         (merged, INK, {"linewidth": 0.9}, "merged spectrum"),
     ):
         axes.stairs(spectrum.counts / spectrum.width, edges(spectrum), baseline=None, color=color, label=label, **line)
+    # Optional merged spectra from before and after the high voltage fault.
     for part, style, when in zip(parts, ("--", ":"), ("before", "after")):
         label = f"merged, {part.minutes} minutes {when} the HV fault"
         axes.stairs(
@@ -123,17 +134,21 @@ def plot_spectra(axes, accumulated, merged, join, parts=(), panelled=True):
 
 
 def dose_distribution_on_log_bins(merged, per_decade=BINS_PER_DECADE):
+    """Turn a merged spectrum into the dose share y*d(y) on log-spaced lineal energy bins."""
+    # Dose per bin = lineal energy of the bin centre times its counts.
     centre = merged.lower_edge + merged.width / 2
     dose = centre * merged.counts
     lowest = max(merged.lower_edge[0], LOWEST_LINEAL_ENERGY)
     decades = np.log10(edges(merged)[-1] / lowest)
     log_edges = np.logspace(np.log10(lowest), np.log10(edges(merged)[-1]), num=round(per_decade * decades) + 1)
+    # Cumulative dose at each log edge, then the share per log-width of each new bin.
     below = np.interp(log_edges, edges(merged), np.concatenate([[0], np.cumsum(dose)]))
     share = np.diff(below) / dose.sum() / np.diff(np.log(log_edges))
     return log_edges, share
 
 
 def plot_dose_distribution(axes, merged):
+    """Draw the dose distribution y*d(y) of the merged spectrum."""
     log_edges, share = dose_distribution_on_log_bins(merged)
     axes.stairs(share, log_edges, baseline=None, color=INK)
     axes.set_ylim(bottom=0)
@@ -142,6 +157,7 @@ def plot_dose_distribution(axes, merged):
 
 
 def plot_dose_and_spectrum(records, cumulative, setpoint, accumulated, merged, parts, join, name, path):
+    """Build and save the whole figure: dose and voltage over time, spectrum and dose distribution."""
     time = np.array([row.time for row in records], dtype="datetime64[s]")
     faults = voltage_faults(records, setpoint, time)
     sentence = (

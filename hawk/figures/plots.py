@@ -1,3 +1,5 @@
+"""Plot the route, dose rates and altitude of a flight from a .dat file."""
+
 import argparse
 import json
 from pathlib import Path
@@ -56,6 +58,8 @@ cartopy.config["pre_existing_data_dir"] = Path(__file__).parent / "maps"
 
 
 class Flight(NamedTuple):
+    """One flight as columns of equal length: time, position, altitude and the two dose rates."""
+
     time: np.ndarray
     latitude: np.ndarray
     longitude: np.ndarray
@@ -65,6 +69,7 @@ class Flight(NamedTuple):
 
 
 def read_dat(path):
+    """Read a .dat file into a Flight. Lines that start with # are skipped."""
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     rows = [line.split(",") for line in lines if not line.startswith("#")]
     time = np.array([row[0].strip() for row in rows], dtype="datetime64[s]")
@@ -72,21 +77,26 @@ def read_dat(path):
 
 
 def without_zero_fixes(flight):
+    """Turn the position of fake 0, 0 GPS fixes into NaN. Return the new flight and how many were found."""
     zero = (flight.latitude == 0) & (flight.longitude == 0)
     position = {name: np.where(zero, np.nan, getattr(flight, name)) for name in ("latitude", "longitude", "altitude")}
     return flight._replace(**position), int(zero.sum())
 
 
 def dose_event(flight):
+    """Mark the rows where the dose equivalent rate is much above the dose rate (Q above the event limit)."""
     return flight.dose_equivalent_rate / flight.dose_rate > EVENT_QUALITY_FACTOR
 
 
 def dose_rate_altitude_correlation(flight):
+    """Spearman rank correlation of altitude and dose rate, outside the dose event."""
+    # Keep only rows with a fix and without the dose event
     calm = ~np.isnan(flight.altitude) & ~dose_event(flight)
     return spearmanr(flight.altitude[calm], flight.dose_rate[calm]).statistic
 
 
 def cartesian(latitude, longitude, radius):
+    """Turn latitude, longitude (degrees) and radius into x, y, z on a sphere."""
     latitude, longitude = np.radians(latitude), np.radians(longitude)
     return np.array(
         [
@@ -98,20 +108,25 @@ def cartesian(latitude, longitude, radius):
 
 
 def middle(latitude, longitude):
+    """Return the latitude and longitude of the centre of the points, found in 3D so the date line is safe."""
+    # Average the 3D points, then turn the mean back into latitude and longitude
     x, y, z = np.nanmean(cartesian(latitude, longitude, 1.0), axis=1)
     return np.degrees(np.arctan2(z, np.hypot(x, y))), np.degrees(np.arctan2(y, x))
 
 
 def first_and_last_fix(flight):
+    """Return the indices of the first and of the last row that has a GPS fix."""
     fixes = np.flatnonzero(~np.isnan(flight.altitude))
     return [fixes[0], fixes[-1]]
 
 
 def clock(time):
+    """Format a time as HH:MM UTC."""
     return f"{time.item():%H:%M} UTC"
 
 
 def map_extent(longitudes, latitudes, margin):
+    """Return the map box [west, east, south, north] around the points, plus a margin in degrees."""
     return [
         np.nanmin(longitudes) - margin,
         np.nanmax(longitudes) + margin,
@@ -121,8 +136,10 @@ def map_extent(longitudes, latitudes, margin):
 
 
 def map_shape(longitudes, latitudes, margin):
+    """Return the height-to-width ratio of the map box as it looks on the Orthographic globe."""
     latitude, longitude = middle(latitudes, longitudes)
     west, east, south, north = map_extent(longitudes, latitudes, margin)
+    # Project the border of the box to see how tall the map is
     border = shapely.box(west, south, east, north).exterior
     left, bottom, right, top = (
         ccrs.Orthographic(longitude, latitude).project_geometry(border, ccrs.PlateCarree()).bounds
@@ -131,6 +148,7 @@ def map_shape(longitudes, latitudes, margin):
 
 
 def base_map(figure, place, longitudes, latitudes, margin):
+    """Add a map axes with ocean, land, coastlines and grid, zoomed on the points."""
     latitude, longitude = middle(latitudes, longitudes)
     axes = figure.add_subplot(place, projection=ccrs.Orthographic(longitude, latitude))
     axes.set_extent(map_extent(longitudes, latitudes, margin), crs=ccrs.PlateCarree())
@@ -142,6 +160,7 @@ def base_map(figure, place, longitudes, latitudes, margin):
 
 
 def plot_map(flight, name, path):
+    """Draw the GPS route map, coloured by dose rate, and save it as an image."""
     flight, left_out = without_zero_fixes(flight)
     sentence = (
         "Each point is one GPS fix of the flight, and its colour gives the dose rate there. "
@@ -149,6 +168,7 @@ def plot_map(flight, name, path):
     )
     if left_out:
         sentence += f" {left_out} fix at 0° N, 0° E is left out; the corrected route is in results/3_corrections."
+    # Figure height follows the map shape, plus room for text
     height = MAP_WIDTH * map_shape(flight.longitude, flight.latitude, MAP_MARGIN) + MAP_EXTRAS
     figure = frame(MAP_WIDTH, height, f"GPS route of {name}", sentence, name)
     axes = base_map(figure, 111, flight.longitude, flight.latitude, MAP_MARGIN)
@@ -174,6 +194,7 @@ def plot_map(flight, name, path):
 
 
 def plot_dashboard(flight, name, path):
+    """Draw rates, altitude and dose rate against altitude in one figure, and save it."""
     flight, _ = without_zero_fixes(flight)
     sentence = (
         "The dose rate and the dose equivalent rate of the flight over time (a), its altitude (b), and the dose rate "
@@ -183,12 +204,14 @@ def plot_dashboard(flight, name, path):
     )
     title = f"Dose rates and altitude of {name}, {flight.time[0].item():%d %b %Y}"
     figure = frame(13, 7, title, sentence, name)
+    # Left: rates over altitude; right: scatter over the full height
     grid = figure.add_gridspec(2, 2, width_ratios=(2, 1), height_ratios=(3, 2))
     rates = figure.add_subplot(grid[0, 0])
     altitude = figure.add_subplot(grid[1, 0], sharex=rates)
     scatter = figure.add_subplot(grid[:, 1])
     event = dose_event(flight)
 
+    # Shade the dose event on both time plots
     for axes in (rates, altitude):
         axes.fill_between(
             flight.time,
@@ -242,6 +265,8 @@ def plot_dashboard(flight, name, path):
 
 
 def earth(light):
+    """Build the 3D Earth ball: a sphere with land and ocean colours."""
+    # Grid of points on the sphere, tested for land below
     latitude, longitude = np.meshgrid(np.linspace(-90, 90, 91), np.linspace(-180, 180, 181))
     land = shapely.union_all(list(cfeature.LAND.with_scale("110m").geometries()))
     x, y, z = cartesian(latitude, longitude, EARTH_RADIUS_KM)
@@ -261,6 +286,7 @@ def earth(light):
 
 
 def coastlines():
+    """Build the 3D coastline lines that sit just above the Earth ball."""
     pieces = []
     for line in cfeature.COASTLINE.with_scale("110m").geometries():
         longitude, latitude = np.array(line.coords).T
@@ -270,6 +296,8 @@ def coastlines():
 
 
 def curtain(flight, air, shades):
+    """Build the 3D curtain of triangles between the route in the air and its point on the ground."""
+    # Triangles join neighbour fixes of the air line and of the ground line
     has_fix = ~np.isnan(flight.altitude)
     count = has_fix.sum()
     left = np.flatnonzero(np.diff(np.flatnonzero(has_fix)) == 1)
@@ -292,7 +320,9 @@ def curtain(flight, air, shades):
 
 
 def route(flight, air, shades):
+    """Build the 3D route line, coloured by log dose rate, with a hover text for each point."""
     log_dose_rate = np.log10(flight.dose_rate)
+    # Colorbar ticks at 1, 2, 5 times powers of ten, inside the colour range
     ticks = [mantissa * 10.0**power for power in range(-3, 4) for mantissa in (1, 2, 5)]
     ticks = [tick for tick in ticks if shades["cmin"] <= np.log10(tick) <= shades["cmax"]]
     colorbar = {
@@ -324,6 +354,7 @@ def route(flight, air, shades):
 
 
 def end_labels(flight, air):
+    """Build the two 3D labels with the time of the first and of the last fix."""
     return [
         {
             "x": air[0, index],
@@ -343,11 +374,14 @@ def end_labels(flight, air):
 
 
 def plot_globe(flight, name, path):
+    """Draw the 3D globe page of the flight and save it as HTML."""
     flight, _ = without_zero_fixes(flight)
     log_dose_rate = np.log10(flight.dose_rate)
     shades = {"colorscale": DOSE_COLORSCALE, "cmin": log_dose_rate.min(), "cmax": log_dose_rate.max()}
+    # Lift the route above the ground, with the altitude stretched so it can be seen
     air = cartesian(flight.latitude, flight.longitude, EARTH_RADIUS_KM + ALTITUDE_STRETCH * flight.altitude / 1000)
     latitude, longitude = middle(flight.latitude, flight.longitude)
+    # Camera and light look at the middle of the route
     eye = dict(zip("xyz", cartesian(latitude, longitude, CAMERA_DISTANCE)))
     light = dict(zip("xyz", cartesian(latitude, longitude, 1e5)))
     figure = go.Figure([earth(light), coastlines(), curtain(flight, air, shades), route(flight, air, shades)])
@@ -375,8 +409,10 @@ def plot_globe(flight, name, path):
 
 
 def write_route(flight, path):
+    """Write the route as a GeoJSON file, one line for each unbroken run of GPS fixes."""
     flight, _ = without_zero_fixes(flight)
     has_fix = ~np.isnan(flight.latitude)
+    # Split the rows into runs where the fix is present or missing
     runs = np.split(np.arange(len(has_fix)), np.flatnonzero(np.diff(has_fix)) + 1)
     positions = np.column_stack([flight.longitude, flight.latitude])
     features = [
@@ -398,6 +434,7 @@ def write_route(flight, path):
 
 
 def main():
+    """Read the .dat file from the command line and write all figures and the route file."""
     parser = argparse.ArgumentParser(
         description="Plot the route, the dose rate and the dose equivalent rate of a .dat file."
     )
@@ -405,6 +442,7 @@ def main():
     parser.add_argument("out", type=Path, help="the folder for the figures, for example results/2_plots")
     args = parser.parse_args()
     flight = read_dat(args.dat)
+    # A file without any GPS fix cannot give a route
     if np.isnan(without_zero_fixes(flight)[0].latitude).all():
         raise SystemExit(
             f"{args.dat} holds no GPS fix, so it has no route and no altitude to plot. "

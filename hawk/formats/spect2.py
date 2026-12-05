@@ -1,3 +1,5 @@
+"""Add up the spectra of a Hawk binary file between two minutes, the same way as SPECT2.EXE does."""
+
 import argparse
 import re
 import sys
@@ -38,10 +40,12 @@ HEADER_OF_THE_TABLE = (
 
 
 def minute_key(date, clock):
+    """Turn a date like 05MAY07 and a time like 09:00 into a text that sorts in time order."""
     return f"{date[5:7]}-{MONTHS.index(date[2:5]) + 1:02d}-{date[:2]}{clock}"
 
 
 def accumulate(records, start, end):
+    """Add up the spectra from minute `start` to `end`. Return the log lines, the minute count and both spectra."""
     lines, minutes, in_window = [], 0, False
     hi_gain, lo_gain = np.zeros(HI_GAIN_CHANNELS, dtype=int), np.zeros(LO_GAIN_CHANNELS, dtype=int)
     for record in records:
@@ -53,6 +57,7 @@ def accumulate(records, start, end):
             date, clock = text(record, DATE_AT).decode(), text(record, LOCAL_TIME_AT).decode()[:5]
             if minute_key(date, clock) > end:
                 break
+            # Only a time record inside the window makes the next spectrum count.
             in_window = start <= minute_key(date, clock)
             lines += [f"{date} {clock}"] * in_window
         elif kind == SPECTRUM and in_window:
@@ -68,6 +73,7 @@ def accumulate(records, start, end):
 
 
 def rows_of_the_table(hi_gain, lo_gain):
+    """Return the lines of the spectra as a table, lo-gain on the left and hi-gain on the right."""
     lo_gain_sides = [f"{i:4d}    {i:4d} to {i + 1:4d}  {count:9d}" for i, count in enumerate(lo_gain)]
     hi_gain_sides = [f" | {i:4d} {i / 10:6.3f} to {(i + 1) / 10:6.3f}  {count:9d}" for i, count in enumerate(hi_gain)]
     rows = [left + right for left, right in zip_longest(lo_gain_sides, hi_gain_sides, fillvalue="")]
@@ -75,10 +81,12 @@ def rows_of_the_table(hi_gain, lo_gain):
 
 
 def rows_of_eight(counts):
+    """Return the counts as lines of eight numbers."""
     return ["".join(f"{count:9d}" for count in counts[first : first + 8]) for first in range(0, len(counts), 8)]
 
 
 def rows_of_the_lines(hi_gain, lo_gain):
+    """Return the lines of the spectra as rows of eight counts, with a title for each spectrum."""
     return [
         "",
         "Magnified Spectrum 0 to  25.50 keV/um @ 0.1000 keV/um",
@@ -91,6 +99,7 @@ def rows_of_the_lines(hi_gain, lo_gain):
 
 
 def spectra(records, name, layout, start_date, start_clock, end_date, end_clock):
+    """Return the full output of SPECT2.EXE as bytes. `layout` is `t` (table) or `l` (lines)."""
     start, end = minute_key(start_date, start_clock), minute_key(end_date, end_clock)
     lines_of_the_records, minutes, hi_gain, lo_gain = accumulate(records, start, end)
     rows = rows_of_the_table if layout == TABLE else rows_of_the_lines
@@ -110,18 +119,21 @@ def spectra(records, name, layout, start_date, start_clock, end_date, end_clock)
 
 
 def date(argument):
+    """Check a date given on the command line and return it in upper case."""
     if not DATE.fullmatch(argument.upper()):
         raise argparse.ArgumentTypeError(f"{argument!r} is no date like 05may07")
     return argument.upper()
 
 
 def clock(argument):
+    """Check a time given on the command line and return it."""
     if not CLOCK.fullmatch(argument):
         raise argparse.ArgumentTypeError(f"{argument!r} is no time like 09:00")
     return argument
 
 
 def main():
+    """Read the command line and print the accumulated spectrum."""
     parser = argparse.ArgumentParser(
         description="Add up the spectra of a binary file of the Hawk between two minutes, and print them as "
         "SPECT2.EXE prints them. It also reads a file of the format before version 2.0."

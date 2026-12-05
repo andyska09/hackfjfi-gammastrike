@@ -1,3 +1,5 @@
+"""Decode a binary Hawk file in Python: table, spectra, cumulative dose and high-LET dose."""
+
 import argparse
 import math
 from pathlib import Path
@@ -45,6 +47,8 @@ DOSE_HEADER = (
 
 
 def merged_spectra_of_the_minutes(records, width_of_the_lo_gain):
+    """Merge the hi-gain and lo-gain spectrum of each minute into one spectrum."""
+    # Keep only the spectrum records
     unpacked = [unpack(record) for record in records if record[0] == SPECTRUM]
     return [
         merge(spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, width_of_the_lo_gain))
@@ -53,23 +57,28 @@ def merged_spectra_of_the_minutes(records, width_of_the_lo_gain):
 
 
 def events(merged, above):
+    """Return the counts and lineal energies of the channels above a lineal energy."""
     lineal_energy = merged.lower_edge + merged.width / 2
     counted = lineal_energy > above
     return merged.counts[counted], lineal_energy[counted]
 
 
 def dose(merged, above=0.0):
+    """Return the dose in uGy from the channels above a lineal energy."""
     counts, lineal_energy = events(merged, above)
     return MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE * np.sum(counts * lineal_energy)
 
 
 def squared_counting_error(merged, above=0.0):
+    """Return the squared counting error of the dose, in uGy squared."""
     counts, lineal_energy = events(merged, above)
     return MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE**2 * np.sum(counts * lineal_energy**2)
 
 
 def written_over_the_spectra(rows, minutes):
+    """Return the table dose over the spectrum dose, below and above the gamma cutoff."""
     written_below = HOURS_PER_ROW * sum(row.gamma_dose_rate for row in rows)
+    # Dose rate holds everything, so take away the gamma part
     written_above = HOURS_PER_ROW * sum(row.dose_rate for row in rows) - written_below
     above = sum(dose(minute, above=GAMMA_CUTOFF) for minute in minutes)
     below = sum(dose(minute) for minute in minutes) - above
@@ -77,18 +86,22 @@ def written_over_the_spectra(rows, minutes):
 
 
 def above_the_quiet_row_before(counts):
+    """Mark rows whose counts jump above a few times the last quiet row."""
     marked, quiet = [], counts[0]
     for count in counts:
         marked.append(count > LARGEST_CHANGE_OF_THE_COUNTS * quiet)
+        # A burst row does not become the new quiet level
         quiet = quiet if marked[-1] else count
     return np.array(marked)
 
 
 def bursts(counts):
+    """Mark burst rows by looking forwards and backwards in time."""
     return above_the_quiet_row_before(counts) | above_the_quiet_row_before(counts[::-1])[::-1]
 
 
 def dose_lines(rows, cumulative, burst):
+    """Write one text line per row of the dose file."""
     return [
         ", ".join(
             [row.time.isoformat(), f"{row.dose_rate:.5f}", f"{row.dose_equivalent_rate:.5f}"]
@@ -100,6 +113,7 @@ def dose_lines(rows, cumulative, burst):
 
 
 def process(binary, folder):
+    """Decode one binary file and write the tables, the spectrum and the figure into the folder."""
     name = binary.stem
     table, spectra = folder / f"{name}.hw2", folder / f"{name}.sp2"
     folder.mkdir(parents=True, exist_ok=True)
@@ -114,6 +128,7 @@ def process(binary, folder):
     high_let = np.array([dose(minute, above=HIGH_LET_BORDER) for minute in minutes])
     squared_error = np.array([squared_counting_error(minute, above=HIGH_LET_BORDER) for minute in minutes])
     burst = bursts(np.array([row.total_counts for row in rows]))
+    # Errors add up in quadrature, so sum the squares and take the root
     cumulative = np.column_stack(
         [
             cumulative_dose(rows)[:, 0],
@@ -143,6 +158,7 @@ def process(binary, folder):
 
 
 def main():
+    """Read the command line and decode the file."""
     parser = argparse.ArgumentParser(
         description="Decode a binary file of the Hawk without the DOS programs. Write the text table and the spectra "
         "as HWK2DAT.EXE and SPECT2.EXE print them, the dose rate, the dose equivalent rate and the cumulative "

@@ -1,3 +1,5 @@
+"""Convert the text table of HWK2DAT.EXE into a .dat file, with an option to correct the faults."""
+
 import argparse
 import math
 from dataclasses import dataclass, field
@@ -51,6 +53,8 @@ SECTIONS_HEADER = "# fault, first [UTC], last [UTC], rows, correction"
 
 @dataclass
 class Record:
+    """One data row of the detector, with all values in plain units."""
+
     time: datetime
     latitude: float
     longitude: float
@@ -70,16 +74,19 @@ class Record:
 
 
 def data_rows(path):
+    """Return the data rows of the table as lists of text fields. Other lines are skipped."""
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     rows = [[field.strip() for field in line.lstrip(", ").split(",")] for line in lines]
     return [row for row in rows if row[0][:1].isdigit() and len(row) > DEAD_TIME_CORRECTION]
 
 
 def without_empty_fields_from_the_dose_on(row):
+    """Drop the empty fields from the dose columns on, so that the columns line up."""
     return row[:DOSE] + [field for field in row[DOSE:] if field]
 
 
 def number_in_the_header(path, name, word):
+    """Return the number at position `word` in the first header line that holds `name`."""
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if name in line:
             return float(line.split()[word])
@@ -87,32 +94,39 @@ def number_in_the_header(path, name, word):
 
 
 def high_voltage_setpoint(path):
+    """Return the set point of the high voltage from the header of the table."""
     return number_in_the_header(path, "HvSetPoint", LAST_WORD)
 
 
 def lo_gain_width(path):
+    """Return the channel width of the lo-gain spectrum from the header of the table."""
     return number_in_the_header(path, "Table 2, for low gain", WORD_OF_THE_WIDTH)
 
 
 def dead_time_correction(row):
+    """Return the dead time correction of a row, or 1.0 if the row has no number."""
     written = row[DEAD_TIME_CORRECTION]
     return float(written) if written.replace(".", "").isdigit() else NO_DEAD_TIME_CORRECTION
 
 
 def in_unit(row, value, unit, factors):
+    """Return a value of a row, multiplied by the factor of its unit. Stop on an unknown unit."""
     if row[unit] not in factors:
         raise ValueError(f"data row {row[TIME]}: the unit {row[unit]!r} is not one of {list(factors)}")
     return float(row[value]) * factors[row[unit]]
 
 
 def record(row):
+    """Turn a row of text fields into a Record."""
     row = without_empty_fields_from_the_dose_on(row)
+    # Without a GPS fix the position fields are empty.
     has_fix = bool(row[LATITUDE])
     return Record(
         time=datetime.strptime(f"{row[DATE]} {row[TIME]}", "%d%b%y %H:%M:%S"),
         latitude=float(row[LATITUDE]) * SIGN[row[NORTH_SOUTH]] if has_fix else math.nan,
         longitude=float(row[LONGITUDE]) * SIGN[row[EAST_WEST]] if has_fix else math.nan,
         altitude=in_unit(row, ALTITUDE, ALTITUDE_UNIT, METRE) if has_fix else math.nan,
+        # One row is one minute, so dividing by HOURS_PER_ROW gives a rate per hour.
         dose_rate=in_unit(row, DOSE, DOSE_UNIT, MICROGRAY) / HOURS_PER_ROW,
         dose_equivalent_rate=in_unit(row, DOSE_EQUIVALENT, DOSE_EQUIVALENT_UNIT, MICROSIEVERT) / HOURS_PER_ROW,
         high_voltage=in_unit(row, HIGH_VOLTAGE, HIGH_VOLTAGE_UNIT, VOLT),
@@ -128,6 +142,7 @@ def record(row):
 
 
 def cumulative_dose(records):
+    """Return the running sums of dose and dose equivalent, each without and with the dead time correction."""
     dose = np.array([row.dose_rate for row in records]) * HOURS_PER_ROW
     dose_equivalent = np.array([row.dose_equivalent_rate for row in records]) * HOURS_PER_ROW
     dead_time = np.array([row.dead_time_correction for row in records])
@@ -135,11 +150,13 @@ def cumulative_dose(records):
 
 
 def clock_is_utc(rows):
+    """Return True if the detector clock always equals the GPS time, so the time is UTC."""
     pairs = [(row[TIME], row[GPS_TIME]) for row in rows if row[GPS_TIME].count(":") == 2]
     return bool(pairs) and all(clock == gps_time for clock, gps_time in pairs)
 
 
 def header(columns, corrected, utc=True):
+    """Return the header line of the .dat file."""
     names = [name for name, _, _ in columns]
     if not utc:
         names[0] = names[0].replace("[UTC]", "[detector clock]")
@@ -147,21 +164,25 @@ def header(columns, corrected, utc=True):
 
 
 def dat_line(row, columns=SIMPLE_COLUMNS, corrected=False):
+    """Return one line of the .dat file for a record."""
     values = [format(getattr(row, attribute), spec) for _, attribute, spec in columns]
     return ", ".join(values + ["+".join(row.corrections) or "none"] * corrected)
 
 
 def section_line(section):
+    """Return one line of the sections file for a corrected section."""
     first, last = section.first.isoformat(), section.last.isoformat()
     return f"{section.fault}, {first}, {last}, {section.rows}, {section.correction}"
 
 
 def write(path, lines):
+    """Write the lines to a file and make its folder if needed."""
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def convert(table, dat, full=False, peak_shifts=None):
+    """Convert the table to a .dat file. With `peak_shifts`, also correct the faults and write the sections file."""
     rows = data_rows(table)
     records = [record(row) for row in rows]
     columns = COLUMNS if full else SIMPLE_COLUMNS
@@ -175,6 +196,7 @@ def convert(table, dat, full=False, peak_shifts=None):
 
 
 def main():
+    """Read the command line and convert the table."""
     parser = argparse.ArgumentParser(description="Convert a text table of HWK2DAT.EXE into a .dat file.")
     parser.add_argument("table", type=Path, help="the text table, for example assignments/2/task1")
     parser.add_argument(

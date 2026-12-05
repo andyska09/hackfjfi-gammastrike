@@ -1,3 +1,5 @@
+"""Compare the uncorrected and the corrected data of a flight in one figure."""
+
 import argparse
 from pathlib import Path
 from types import SimpleNamespace
@@ -55,7 +57,9 @@ SENTENCE = (
 
 
 def read_table(path):
+    """Read a table file (header line, then comma separated rows) into a namespace of numpy columns."""
     header, *lines = Path(path).read_text(encoding="utf-8").splitlines()
+    # Column names are the header words before the unit in brackets
     names = [name.split(" [")[0] for name in header.removeprefix("# ").split(", ")]
     columns = zip(*(line.split(", ") for line in lines))
     return SimpleNamespace(
@@ -64,11 +68,14 @@ def read_table(path):
 
 
 def flight_dose(table):
+    """Return the total dose and the total dose equivalent of the flight, summed over the rows."""
     return table.dose_rate.sum() * HOURS_PER_ROW, table.dose_equivalent_rate.sum() * HOURS_PER_ROW
 
 
 def ledger(uncorrected, corrected, sections):
+    """Write the sentence that gives the dose before and after the correction and the share of the dose event."""
     (dose_before, equivalent_before), (dose_after, equivalent_after) = flight_dose(uncorrected), flight_dose(corrected)
+    # Share of the corrected dose equivalent that falls in the dose event
     event = in_sections(corrected, sections, "dose_event")
     share = corrected.dose_equivalent_rate[event].sum() * HOURS_PER_ROW / equivalent_after * 100
     return (
@@ -79,14 +86,17 @@ def ledger(uncorrected, corrected, sections):
 
 
 def corrected_by(table, correction):
+    """Return the rows where the given correction was applied."""
     return np.array([correction in value.split("+") for value in table.correction])
 
 
 def percent_change(corrected, uncorrected):
+    """Return the change from uncorrected to corrected, in percent."""
     return (corrected / uncorrected - 1) * 100
 
 
 def in_sections(table, sections, fault):
+    """Return the rows that lie inside any section of the given fault."""
     inside = np.zeros(len(table.time), dtype=bool)
     for name, first, last in zip(sections.fault, sections.first, sections.last):
         if name == fault:
@@ -95,16 +105,19 @@ def in_sections(table, sections, fault):
 
 
 def shade(axes, sections, faults):
+    """Colour a band over each section whose fault is in the list."""
     for fault, first, last in zip(sections.fault, sections.first, sections.last):
         if fault in faults:
             axes.axvspan(first - HALF_ROW, last + HALF_ROW, linewidth=0, **FAULTS[fault][1])
 
 
 def fault_patches(faults):
+    """Return legend patches for the given faults."""
     return [Patch(label=FAULTS[fault][0], **FAULTS[fault][1]) for fault in faults]
 
 
 def draw_routes(axes, uncorrected, corrected, sections):
+    """Draw the uncorrected route, the corrected route, the fast parts and the filled positions."""
     removed = corrected_by(corrected, "zero_fix_removed")
     axes.plot(
         np.where(removed, np.nan, uncorrected.longitude),
@@ -115,6 +128,7 @@ def draw_routes(axes, uncorrected, corrected, sections):
         label="uncorrected route",
     )
     fast = in_sections(corrected, sections, "speed")
+    # Widen the fast rows by one, so the dotted line joins the solid one
     fast_or_next_to_it = np.convolve(fast, np.ones(3), "same") > 0
     axes.plot(
         np.where(fast, np.nan, corrected.longitude),
@@ -148,12 +162,14 @@ def draw_routes(axes, uncorrected, corrected, sections):
 
 
 def label_point(axes, table, index, text, **placement):
+    """Write a text at a table row on the map and return its map position."""
     x, y = axes.projection.transform_point(table.longitude[index], table.latitude[index], ccrs.PlateCarree())
     axes.annotate(text, (x, y), textcoords="offset points", bbox=HALO, **placement)
     return x, y
 
 
 def plot_route_map(figure, place, uncorrected, corrected, sections, zoom):
+    """Draw panel a: the whole route before and after the correction, with the zoom box."""
     removed = corrected_by(corrected, "zero_fix_removed")
     axes = base_map(
         figure,
@@ -174,6 +190,7 @@ def plot_route_map(figure, place, uncorrected, corrected, sections, zoom):
         linewidth=0.5,
         transform=ccrs.PlateCarree(),
     )
+    # Describe the removed zero fixes for the legend
     off_map = ", ".join(
         f"{uncorrected.latitude[index]:g}°, {uncorrected.longitude[index]:g}° at {clock(uncorrected.time[index])}"
         for index in np.flatnonzero(removed)
@@ -187,10 +204,12 @@ def plot_route_map(figure, place, uncorrected, corrected, sections, zoom):
 
 
 def longitude_text(longitude):
+    """Format a longitude as degrees East or West."""
     return f"{abs(longitude):.1f}° {'E' if longitude > 0 else 'W'}"
 
 
 def plot_flip_map(figure, place, uncorrected, corrected, sections):
+    """Draw panel b: the zoom on the start, where the longitude sign was flipped. Return the map extent."""
     flipped = corrected_by(corrected, "longitude_flipped")
     axes = base_map(
         figure,
@@ -227,6 +246,7 @@ def plot_flip_map(figure, place, uncorrected, corrected, sections):
 
 
 def plot_rates(axes, uncorrected, corrected, sections):
+    """Draw panel c: the dose rate and the dose equivalent rate before and after the correction."""
     shade(axes, sections, FAULTS)
     for name, color, label in RATES:
         axes.plot(uncorrected.time, getattr(uncorrected, name), color=color, linewidth=3.5, alpha=0.3)
@@ -242,12 +262,15 @@ def plot_rates(axes, uncorrected, corrected, sections):
 
 
 def plot_change(axes, uncorrected, corrected, sections):
+    """Draw panel d: the change made by the correction, in percent, and mark its extremes."""
     faults = ("voltage", "temperature")
     shade(axes, sections, faults)
     axes.axhline(0, color=AXIS, linewidth=0.8)
+    # One row of percent change for each rate
     changes = np.array([percent_change(getattr(corrected, name), getattr(uncorrected, name)) for name, _, _ in RATES])
     for change, (_, color, label) in zip(changes, RATES):
         axes.plot(corrected.time, change, color=color, linewidth=1.2, label=label.split(" [")[0])
+    # Label the largest rise and the largest drop
     for extreme in (np.nanargmax(changes), np.nanargmin(changes)):
         row = np.unravel_index(extreme, changes.shape)[1]
         axes.annotate(
@@ -267,12 +290,15 @@ def plot_change(axes, uncorrected, corrected, sections):
 
 
 def plot_with_normal_band(axes, time, values, band, color, linestyle, label, unit, on_top):
+    """Draw one detector value with its normal range. Values far outside it are shown as arrows at the edge."""
     normal = np.median(values)
+    # Values far from the median would squash the plot, so they leave the scale
     off_scale = np.abs(values - normal) > OFF_SCALE_BANDS * band
     low = min(values[~off_scale].min(), normal - band)
     high = max(values[~off_scale].max(), normal + band)
     margin = 0.15 * (high - low)
     span = high - low + 2 * margin
+    # Put this curve in the top or the bottom half of the panel, so the two do not overlap
     axes.set_ylim(low - margin - span * on_top, high + margin + span * (not on_top))
     axes.set_yticks([tick for tick in MaxNLocator(4).tick_values(low, high) if low <= tick <= high])
     axes.spines["left" if on_top else "right"].set_bounds(low, high)
@@ -300,8 +326,10 @@ def plot_with_normal_band(axes, time, values, band, color, linestyle, label, uni
 
 
 def plot_detector(axes, table, sections):
+    """Draw panel e: the high voltage and the temperature of the detector."""
     faults = ("voltage", "temperature", "temperature_constant", "voltage_constant")
     shade(axes, sections, faults)
+    # Second y axis for the temperature
     temperature = axes.twinx()
     temperature.spines.right.set_visible(True)
     plot_with_normal_band(
@@ -323,6 +351,7 @@ def plot_detector(axes, table, sections):
 
 
 def plot_comparison(uncorrected, corrected, sections, names, path):
+    """Build the whole comparison figure from the two tables and the sections, and save it."""
     figure = frame(
         16,
         9,
@@ -330,6 +359,7 @@ def plot_comparison(uncorrected, corrected, sections, names, path):
         f"{SENTENCE} {ledger(uncorrected, corrected, sections)}",
         ", ".join(names),
     )
+    # Left column: two maps; right column: three time plots
     left, right = figure.add_gridspec(1, 2, width_ratios=(1, 1.9))
     maps = left.subgridspec(2, 1, height_ratios=(1, 1))
     times = right.subgridspec(3, 1, height_ratios=(3, 2, 2))
@@ -347,6 +377,7 @@ def plot_comparison(uncorrected, corrected, sections, names, path):
 
 
 def main():
+    """Read the three files from the command line and write the comparison figure."""
     parser = argparse.ArgumentParser(description="Compare the uncorrected and the corrected data of a flight.")
     parser.add_argument("uncorrected", type=Path, help="the uncorrected .dat file, for example task1_full.dat")
     parser.add_argument("corrected", type=Path, help="the corrected .dat file, for example task1_full_corrected.dat")

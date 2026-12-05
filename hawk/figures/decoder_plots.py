@@ -1,3 +1,5 @@
+"""Plots of the decoded detector file: dose rates, cumulative dose and the spectrum."""
+
 import numpy as np
 from matplotlib.patches import Patch
 
@@ -29,11 +31,13 @@ LINE, WIDE_LINE, DASHED_LINE, DOTTED_LINE, DASH_DOTTED_LINE = (
 
 
 def shade_bursts(axes, time, burst):
+    """Shade each run of burst rows (counts jumps that are not radiation) on the axes."""
     for rows in runs(burst):
         axes.axvspan(time[rows[0]] - HALF_ROW, time[rows[-1]] + HALF_ROW, **BURST_BAND)
 
 
 def plot_rates(axes, time, rows, burst):
+    """Draw the dose rate and the dose equivalent rate on a log scale, with the burst band in the legend."""
     dose_equivalent_rate = [row.dose_equivalent_rate for row in rows]
     axes.plot(
         time, dose_equivalent_rate, color=DOSE_EQUIVALENT_COLOR, label="dose equivalent rate [µSv/h]", **WIDE_LINE
@@ -47,6 +51,7 @@ def plot_rates(axes, time, rows, burst):
 
 
 def plot_cumulative_doses(axes, time, cumulative, border):
+    """Draw four cumulative doses and the Poisson band of the high-LET one."""
     last = cumulative[-1]
     high_let, error = cumulative[:, HIGH_LET], cumulative[:, HIGH_LET_ERROR]
     end_value = f"{last[HIGH_LET]:.3f} ± {last[HIGH_LET_ERROR]:.3f} µGy"
@@ -65,6 +70,7 @@ def plot_cumulative_doses(axes, time, cumulative, border):
 
 
 def plot_spectra_with_the_high_let_part(axes, accumulated, merged, join, border):
+    """Draw the spectrum of the whole file and shade the high-LET part."""
     highest = edges(merged)[-1]
     axes.axvspan(border, highest, facecolor=FILL, zorder=0, label=f"high-LET: above {border:g} keV/µm")
     plot_spectra(axes, accumulated, merged, join, panelled=False)
@@ -76,6 +82,8 @@ def plot_spectra_with_the_high_let_part(axes, accumulated, merged, join, border)
 def plot_rates_dose_and_spectrum(
     rows, cumulative, burst, accumulated, merged, join, border, written_over_the_spectra, cutoff, name, path
 ):
+    """Make and save the figure: rates, cumulative dose and spectrum side by side."""
+    # Time column as datetime64 for the shared time axis.
     time = np.array([row.time for row in rows], dtype="datetime64[s]")
     below, above = written_over_the_spectra
     sentence = (
@@ -85,6 +93,7 @@ def plot_rates_dose_and_spectrum(
     )
     title = f"{name}, {rows[0].time:%d %b %Y}: dose rates, cumulative dose and spectrum from our decoder"
     figure = frame(14, 8, title, sentence, name)
+    # Left column holds the two time plots, the right column holds the spectrum.
     left, right = figure.add_gridspec(1, 2)
     times = left.subgridspec(2, 1)
     rates = figure.add_subplot(times[0])

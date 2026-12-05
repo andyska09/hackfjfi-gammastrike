@@ -1,3 +1,5 @@
+"""Find and fix faults in the flight records, and list the faulty sections."""
+
 import math
 import statistics
 from datetime import datetime
@@ -14,6 +16,8 @@ DOSE_CHANGE_PER_PEAK_SHIFT = 0.15
 
 
 class Section(NamedTuple):
+    """One faulty stretch of rows: the fault, its first and last time, its row count and the fix applied."""
+
     fault: str
     first: datetime
     last: datetime
@@ -22,25 +26,31 @@ class Section(NamedTuple):
 
 
 def has_fix(record):
+    """Say whether the record has a GPS position."""
     return not math.isnan(record.latitude)
 
 
 def runs(flags):
+    """Return the index lists of each unbroken stretch of True flags."""
     groups = groupby(range(len(flags)), key=lambda index: flags[index])
     return [list(indices) for flag, indices in groups if flag]
 
 
 def section(records, fault, indices, correction):
+    """Make a Section from a list of row indices."""
     return Section(fault, records[indices[0]].time, records[indices[-1]].time, len(indices), correction)
 
 
 def mark(records, indices, correction):
+    """Write the name of the correction on each record in the list."""
     for index in indices:
         records[index].corrections.append(correction)
 
 
 def remove_zero_fixes(records):
+    """Blank out rows where latitude, longitude and altitude are all 0, a GPS failure."""
     found = runs([record.latitude == 0 and record.longitude == 0 and record.altitude == 0 for record in records])
+    # Mark the bad position as missing
     for indices in found:
         for index in indices:
             records[index].latitude = records[index].longitude = records[index].altitude = math.nan
@@ -49,10 +59,12 @@ def remove_zero_fixes(records):
 
 
 def flip_west_longitudes(records):
+    """Fix the start of the flight where the west sign was missing, by flipping longitudes back."""
     fixes = [index for index, record in enumerate(records) if has_fix(record)]
     longitudes = [records[index].longitude for index in fixes]
     if not fixes or max(longitudes) > 0:
         return []
+    # The largest longitude is where the sign flip happens
     fold = longitudes.index(max(longitudes))
     if fold in (0, len(fixes) - 1):
         return []
@@ -64,15 +76,18 @@ def flip_west_longitudes(records):
 
 
 def direction(record):
+    """Turn latitude and longitude into a unit vector on the sphere."""
     latitude, longitude = math.radians(record.latitude), math.radians(record.longitude)
     return (math.cos(latitude) * math.cos(longitude), math.cos(latitude) * math.sin(longitude), math.sin(latitude))
 
 
 def angle_between(start, end):
+    """Return the angle in radians between two unit vectors."""
     return math.acos(min(1.0, sum(a * b for a, b in zip(start, end))))
 
 
 def fill(record, before, after):
+    """Fill in a position between two known records, along the great circle, by time."""
     share = (record.time - before.time) / (after.time - before.time)
     start, end = direction(before), direction(after)
     angle = angle_between(start, end)
@@ -84,6 +99,7 @@ def fill(record, before, after):
 
 
 def fill_gaps(records):
+    """Fill each GPS gap that has a known position on both sides, and list all gaps."""
     sections = []
     for indices in runs([not has_fix(record) for record in records]):
         before, after = indices[0] - 1, indices[-1] + 1
@@ -98,36 +114,44 @@ def fill_gaps(records):
 
 
 def speed_kmh(before, after):
+    """Return the ground speed between two records in km/h."""
     hours = (after.time - before.time).total_seconds() / 3600
     return EARTH_RADIUS_KM * angle_between(direction(before), direction(after)) / hours
 
 
 def fast_steps(records):
+    """Find steps that are faster than the plane could fly."""
     steps = zip(records, records[1:])
     too_fast = [has_fix(a) and has_fix(b) and speed_kmh(a, b) > SPEED_LIMIT_KMH for a, b in steps]
     return [section(records, "speed", indices, "none") for indices in runs([False] + too_fast)]
 
 
 def dose_events(records):
+    """Find rows where the dose equivalent rate is far above the dose rate, a real radiation event."""
     in_event = [record.dose_equivalent_rate > EVENT_QUALITY_FACTOR * record.dose_rate for record in records]
     return [section(records, "dose_event", indices, "none") for indices in runs(in_event)]
 
 
 def constant_readings(records, quantity, fault):
+    """Find long stretches where a reading never changes, a stuck sensor."""
     groups = groupby(range(len(records)), key=lambda index: getattr(records[index], quantity))
     same = [list(indices) for _, indices in groups]
     return [section(records, fault, indices, "none") for indices in same if len(indices) > CONSTANT_ROWS]
 
 
 def peak_shift(deviation, band, shift_per_unit):
+    """Return the spectrum peak shift for a deviation, or 0 when it is inside the allowed band."""
     return shift_per_unit * deviation if abs(deviation) > band else 0.0
 
 
 def above_gamma_cutoff_rescaled(rate, gamma_rate, scale):
+    """Rescale only the part of the rate above the gamma part."""
     return gamma_rate + (rate - gamma_rate) / scale
 
 
 def correct_dose(records, setpoint, voltage_shift, temperature_shift):
+    """Correct the dose rates for voltage and temperature shifts, and list the corrected sections."""
+    # The usual temperature is the median
     normal = statistics.median(record.temperature for record in records)
     by_voltage = [
         peak_shift(abs(record.high_voltage) - abs(setpoint), VOLTAGE_BAND, voltage_shift) for record in records
@@ -136,12 +160,14 @@ def correct_dose(records, setpoint, voltage_shift, temperature_shift):
         peak_shift(record.temperature - normal, TEMPERATURE_BAND, temperature_shift) for record in records
     ]
     sections = []
+    # A voltage fault on the first row only is just the start-up, not a fault
     if len(records) > 1 and by_voltage[0] and not by_voltage[1]:
         by_voltage[0] = 0.0
         sections.append(section(records, "voltage_startup", [0], "none"))
     for record, voltage, temperature in zip(records, by_voltage, by_temperature):
         if not voltage and not temperature:
             continue
+        # Both shifts change the dose by the same factor
         scale = 1 + DOSE_CHANGE_PER_PEAK_SHIFT * (voltage + temperature)
         record.dose_rate = above_gamma_cutoff_rescaled(record.dose_rate, record.gamma_dose_rate, scale)
         record.dose_equivalent_rate = above_gamma_cutoff_rescaled(
@@ -155,6 +181,7 @@ def correct_dose(records, setpoint, voltage_shift, temperature_shift):
 
 
 def correct(records, setpoint, voltage_shift, temperature_shift):
+    """Run all checks and corrections on the records and return the sections sorted by time."""
     sections = remove_zero_fixes(records)
     sections += flip_west_longitudes(records)
     sections += fill_gaps(records)

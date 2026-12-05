@@ -1,3 +1,5 @@
+"""Print the text table of a Hawk binary file, the same way as HWK2DAT.EXE does."""
+
 import argparse
 import sys
 from pathlib import Path
@@ -39,15 +41,18 @@ HEADER_OF_THE_TABLE = (
 
 
 def begin_of_data(record):
+    """Return the line that starts the data: the start time and date and the run id."""
     begin = text(record, TIME_OF_BEGIN_AT) + b" " + text(record, DATE_OF_BEGIN_AT)
     return b"[BOD  ] %s,  RunId $%02X" % (begin, record[RUN_ID_AT])
 
 
 def start_of_a_row(record):
+    """Return the first part of a table row: local time, local date and the text of the record."""
     return b", %s, %s, %s, " % (text(record, LOCAL_TIME_AT), text(record, DATE_AT), text(record))
 
 
 def table(records, name):
+    """Build the whole text table from the records. `name` is the file name, as bytes."""
     lines = [line.replace(b"%s", name) for line in FIRST_LINES] + [b""]
     in_the_table = False
     for record in records:
@@ -59,9 +64,11 @@ def table(records, name):
             lines[-1] += (b"[TEXT ] " + text(record))[:LONGEST_LINE_OF_TEXT]
             lines.append(b"")
         elif kind == TIME:
+            # The column header is printed once, before the first row.
             lines += [] if in_the_table else HEADER_OF_THE_TABLE
             lines.append(start_of_a_row(record))
             in_the_table = True
+        # The rest of the row comes in more records; add their text to the same line.
         elif kind in ROW_PARTS:
             lines[-1] += text(record)
         elif kind == END_OF_DATA:
@@ -73,6 +80,7 @@ def table(records, name):
 
 
 def main():
+    """Read the command line and print the table of the binary file."""
     parser = argparse.ArgumentParser(
         description="Print the text table of a binary file of the Hawk, as HWK2DAT.EXE prints it. "
         "It also reads a file of the format before version 2.0."

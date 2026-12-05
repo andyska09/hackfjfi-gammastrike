@@ -1,3 +1,5 @@
+"""Animated GIF of one flight: the route on a map with the dose rate and altitude curves growing."""
+
 import argparse
 from pathlib import Path
 
@@ -50,15 +52,18 @@ READOUT = [
 
 
 def frame_rows(count, step=3):
+    """Return the data rows that become animation frames, one for every `step` rows."""
     return np.arange(step - 1, count, step)
 
 
 def on_the_map(flight, projection):
+    """Convert longitude and latitude of the flight to x, y on the map projection."""
     points = projection.transform_points(ccrs.PlateCarree(), flight.longitude, flight.latitude)
     return points[:, 0], points[:, 1]
 
 
 def step_along(values):
+    """Return the change of the values from the previous to the next point, skipping missing values."""
     padded = np.concatenate([[np.nan], values, [np.nan]])
     ahead = np.where(np.isnan(padded[2:]), values, padded[2:])
     behind = np.where(np.isnan(padded[:-2]), values, padded[:-2])
@@ -66,15 +71,19 @@ def step_along(values):
 
 
 def heading(x, y):
+    """Return the direction of travel in degrees at each point of the route."""
     return np.degrees(np.arctan2(step_along(y), step_along(x)))
 
 
 def growing(axes, x, y, whole=None, **look):
+    """Draw the whole curve in grey and return an empty line to be filled as the animation runs."""
     axes.plot(x, y, color=RAW_COLOR, linewidth=0.6, label=whole)
     return axes.plot([], [], **look)[0], x, y
 
 
 def write_gif(flight, name, path, step=3):
+    """Build the figure of the flight and save the animation to `path`."""
+    # Drop the points where the detector has no GPS fix (zero position).
     flight, _ = without_zero_fixes(flight)
     sentence = (
         "The plane flies along the route in (a), and each curve below grows with it: the dose rate and the dose "
@@ -88,10 +97,12 @@ def write_gif(flight, name, path, step=3):
     rates = figure.add_subplot(grid[1])
     altitude = figure.add_subplot(grid[2], sharex=rates)
 
+    # Plane position and direction for every row.
     x, y = on_the_map(flight, route.projection)
     has_fix = ~np.isnan(x)
     nose = heading(x, y)
     curves = [growing(route, x, y, whole="the whole route", color=INK, linewidth=1.4, label="flown so far")]
+    # The plane marker, empty until the first frame.
     plane = route.plot(
         [],
         [],
@@ -105,6 +116,7 @@ def write_gif(flight, name, path, step=3):
     no_fix = route.text(
         0.02, 0.04, "no GPS fix", transform=route.transAxes, color=QUIET_INK, size=SMALL_SIZE, bbox=HALO
     )
+    # The readout on the right: a label and a number that changes in every frame.
     numbers = []
     for line, (label, color) in enumerate(READOUT):
         height = 0.7 - 0.13 * line
@@ -114,6 +126,7 @@ def write_gif(flight, name, path, step=3):
         )
     panel(route, "a", "GPS route")
 
+    # Shade the minutes with a dose event.
     rates.fill_between(
         flight.time,
         0,
@@ -144,14 +157,17 @@ def write_gif(flight, name, path, step=3):
     curves.append(growing(altitude, flight.time, flight.altitude / 1000, color=INK, linewidth=1.2))
     altitude.set_ylabel("altitude [km]")
     panel(altitude, "c", "Altitude over time")
+    # Vertical line marking the present minute.
     now = [axes.axvline(flight.time[0], color=QUIET_INK, linewidth=0.8) for axes in (rates, altitude)]
     for axes in (rates, altitude):
         time_axis(axes, "time [UTC]")
 
+    # Fix the layout now, so it does not change between frames.
     figure.draw_without_rendering()
     figure.set_layout_engine("none")
 
     def show(row):
+        """Draw one frame: grow the curves up to `row`, move the plane and update the numbers."""
         for curve, across, up in curves:
             curve.set_data(across[: row + 1], up[: row + 1])
         for line in now:
@@ -170,11 +186,13 @@ def write_gif(flight, name, path, step=3):
         for number, value in zip(numbers, values):
             number.set_text(value)
 
+    # One frame for every `step`-th row.
     animation = FuncAnimation(figure, show, frames=frame_rows(len(flight.time), step))
     animation.save(path, writer=PillowWriter(fps=1000 / FRAME_MILLISECONDS), dpi=DPI)
 
 
 def main():
+    """Read the command line and write the GIF of one .dat file."""
     parser = argparse.ArgumentParser(description="Write an animation of the flight of a .dat file as a GIF.")
     parser.add_argument(
         "dat", type=Path, help="the .dat file, for example results/3_corrections/task1_full_corrected.dat"

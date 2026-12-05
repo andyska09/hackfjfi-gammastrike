@@ -1,3 +1,5 @@
+"""Write one HTML dashboard with three interactive views: flight, detector files and two detectors."""
+
 import argparse
 from pathlib import Path
 
@@ -130,6 +132,7 @@ FAULT_HOVER = (
 
 
 def stack(shares, gap=PANEL_GAP):
+    """Split the height into panel domains by shares, with a gap between panels."""
     height = (1 - gap * (len(shares) - 1)) / sum(shares)
     top, domains = 1.0, []
     for share in shares:
@@ -139,28 +142,34 @@ def stack(shares, gap=PANEL_GAP):
 
 
 def shown_only(figure, group):
+    """Return the visibility flags that show only the traces of one group (and the shared ones)."""
     return [trace.meta in (None, group) for trace in figure.data]
 
 
 def stairs(values, bin_edges, empty=np.nan):
+    """Turn bin values into step-line points; bins with no counts become `empty`."""
     return np.repeat(bin_edges, 2)[1:-1], np.repeat(np.where(values > 0, values, empty), 2)
 
 
 def route_of(table):
+    """Return the route without the fixes at 0 N, 0 E."""
     return without_zero_fixes(Flight(*(getattr(table, name) for name in Flight._fields)))[0]
 
 
 def projected(projection, route):
+    """Project the route longitude and latitude to the map plane."""
     x, y, _ = projection.transform_points(ccrs.PlateCarree(), route.longitude, route.latitude).T
     return x, y
 
 
 def land(projection):
+    """Make the land outline of the map as one filled trace."""
     x, y = [], []
     for geometry in cfeature.LAND.with_scale("110m").geometries():
         for polygon in projection.project_geometry(geometry, ccrs.PlateCarree()).geoms:
             for ring in (polygon.exterior, *polygon.interiors):
                 ring_x, ring_y = ring.xy
+                # None breaks the line between rings.
                 x += [*ring_x, None]
                 y += [*ring_y, None]
     return go.Scatter(
@@ -178,6 +187,7 @@ def land(projection):
 
 
 def fault_bars(sections, fault):
+    """Make horizontal bars for the faulty sections of one kind of fault."""
     rows = sections.fault == fault
     first, last = sections.first[rows], sections.last[rows]
     color = FAULT_COLORS.get(fault, MUTED)
@@ -203,6 +213,7 @@ def fault_bars(sections, fault):
 
 
 def flight_traces(table, route, projection, group):
+    """Make all traces of one flight file: rates, Q, altitude, voltage, temperature and the map route."""
     x, y = projected(projection, route)
     over_time = {"x": table.time, "meta": group, "visible": group == "corrected", "mode": "lines"}
     return [
@@ -284,6 +295,7 @@ def flight_traces(table, route, projection, group):
 
 
 def flight_view(folder):
+    """Make the flight figure, with a button to switch between the corrected and the raw file."""
     tables = {group: read_table(folder / name) for group, name in FLIGHT_FILES.items()}
     routes = {group: route_of(table) for group, table in tables.items()}
     sections = read_table(folder / SECTIONS_FILE)
@@ -316,6 +328,7 @@ def flight_view(folder):
         name=f"limit of the dose event, Q = {EVENT_QUALITY_FACTOR}",
         showlegend=True,
     )
+    # Map limits cover both routes, plus a margin.
     x, y = np.hstack([projected(projection, route) for route in routes.values()])
     margin = np.radians(MAP_MARGIN) * EARTH_RADIUS_KM * 1000
     rates, quality, altitude, voltage, temperature, timeline = stack([16, 10, 9, 9, 9, 47])
@@ -383,6 +396,7 @@ def flight_view(folder):
 
 
 def file_traces(folder, name):
+    """Make the traces of one binary file: cumulative doses, merged spectrum and dose distribution."""
     dose = read_table(folder / f"{name}_dose.dat")
     spectrum = read_table(folder / f"{name}_spectrum.dat")
     common = {"meta": name, "visible": name == BINARY_FILES[0], "mode": "lines"}
@@ -447,6 +461,7 @@ def file_traces(folder, name):
 
 
 def files_view(folder):
+    """Make the figure of the three binary files, with a dropdown to choose the file."""
     figure = go.Figure()
     for name in BINARY_FILES:
         figure.add_traces(file_traces(folder, name))
@@ -499,6 +514,7 @@ def files_view(folder):
 
 
 def detector_traces(detector, color, width, symbol, label):
+    """Make the dose rate, dose equivalent rate and Q traces of one detector."""
     quality_factor = detector.values[:, DOSE_EQUIVALENT_RATE] / detector.values[:, DOSE_RATE]
     common = {"x": detector.time, "name": label, "legendgroup": detector.name}
     line = {"mode": "lines", "line": {"color": color, "width": width}}
@@ -531,6 +547,7 @@ def detector_traces(detector, color, width, symbol, label):
 
 
 def disagreement_table(first, second, row_shift, place):
+    """Make the table of the minutes where the two detectors disagree."""
     header = DISAGREEMENT_HEADER.removeprefix("# ").replace("_", " ").replace("uGy", "µGy").split(", ")
     cells = [line.replace("T", " ").split(", ") for line in disagreement_lines(first, second, row_shift)]
     return go.Table(
@@ -542,6 +559,7 @@ def disagreement_table(first, second, row_shift, place):
 
 
 def detectors_view(folder):
+    """Make the figure that compares the two detectors on one flight."""
     second = read_detector(folder, SECOND_DETECTOR)
     first, clock_shift, row_shift, _ = on_the_clock_of(read_detector(folder, FIRST_DETECTOR), second)
     seconds = clock_shift / np.timedelta64(1, "s")
@@ -563,6 +581,7 @@ def detectors_view(folder):
             disagreement_table(first, second, row_shift, right),
         ]
     )
+    # Mark each disagreeing minute as a band on the three time panels.
     off_first, _ = disagreement(first, second, row_shift)
     for row in off_first:
         for panel in ("y", "y2", "y3"):
@@ -608,12 +627,14 @@ def detectors_view(folder):
 
 
 def write_dashboard(results, path):
+    """Write the dashboard page with all views to one HTML file."""
     views = [("flight", "Flight", flight_view(results / "3_corrections"))]
     if (results / "4_dos_programs").is_dir():
         views.append(("files", "Detector files", files_view(results / "4_dos_programs")))
     views.append(("detectors", "Two detectors", detectors_view(results / "5_decoder")))
     buttons, sections = "", ""
     for view, label, figure in views:
+        # Only the first plot carries the Plotly library, the others reuse it.
         plot = plot_div(figure, f"{view}_plot", with_plotly=not sections)
         buttons += f'<button data-view="{view}">{label}</button>'
         sections += f'<section id="{view}" style="min-height: {SMALLEST_HEIGHT}px">{plot}</section>'
@@ -622,6 +643,7 @@ def write_dashboard(results, path):
 
 
 def main():
+    """Read the command line and write the dashboard."""
     parser = argparse.ArgumentParser(
         description="Write the interactive dashboard: one HTML file with three views, which works with no network."
     )

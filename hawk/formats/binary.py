@@ -1,3 +1,5 @@
+"""Read the binary file of the Hawk detector: split it into records, check them, and unpack spectra."""
+
 from pathlib import Path
 
 import numpy as np
@@ -20,6 +22,7 @@ HI_GAIN_CHANNELS = 256
 
 
 def length_of_the_record(data, start):
+    """Return how many bytes the record at `start` takes. Stop with an error if the file is damaged."""
     kind = data[start]
     if kind in ONE_VALUE:
         return ONE_VALUE_LENGTH
@@ -32,10 +35,12 @@ def length_of_the_record(data, start):
 
 
 def checksum(record):
+    """Return the checksum of a record: the sum of its bytes, without the checksum field itself."""
     return (sum(record[:CHECKSUM_AT]) + sum(record[PAYLOAD_AT:])) & 0xFFFF
 
 
 def check(record, start, sequence):
+    """Check the checksum and the sequence number of a record. Return its sequence number."""
     if record[0] in ONE_VALUE:
         return sequence
     if checksum(record) != int.from_bytes(record[CHECKSUM_AT:PAYLOAD_AT], "little"):
@@ -46,8 +51,10 @@ def check(record, start, sequence):
 
 
 def records(data):
+    """Split the bytes of the file into a list of records and check each one."""
     found, start, sequence = [], 0, None
     while start < len(data):
+        # The end-of-data record has no length: it takes the rest of the file.
         if data[start] == END_OF_DATA:
             return found + [data[start:]]
         end = start + length_of_the_record(data, start)
@@ -60,14 +67,17 @@ def records(data):
 
 
 def text(record, start=PAYLOAD_AT):
+    """Return the text that sits in a record at `start`: one length byte, then the characters."""
     return record[start + 1 : start + 1 + record[start]]
 
 
 def with_checksum(record):
+    """Return the record with its checksum field set to the right value."""
     return record[:CHECKSUM_AT] + checksum(record).to_bytes(2, "little") + record[PAYLOAD_AT:]
 
 
 def as_version_2(record):
+    """Turn a record of the old file format into the same record of version 2.0. Others stay as they are."""
     if record[0] == BEGIN_OF_DATA and len(record) == VERSION_AT:
         length = (VERSION_AT + 1).to_bytes(2, "little")
         return with_checksum(record[:LENGTH_AT] + length + record[CHECKSUM_AT:] + bytes([VERSION]))
@@ -77,13 +87,17 @@ def as_version_2(record):
 
 
 def read(path):
+    """Read a binary file and return its records, all in the format of version 2.0."""
     return [as_version_2(record) for record in records(Path(path).read_bytes())]
 
 
 def unpack(spectrum):
+    """Unpack a spectrum record. Return the counts of the hi-gain and of the lo-gain channels."""
+    # Each 16-bit word holds eight 2-bit codes; a code tells how many bytes its count takes.
     words = np.frombuffer(spectrum, "<u2", CODE_WORDS, CODES_AT)
     codes = (words[:, None] >> BITS_OF_THE_CODES_IN_A_WORD) & 3
     sizes = BYTES_OF_A_CODE[codes.ravel()]
+    # The counts follow one after another, so the end of each count is a running sum of the sizes.
     ends = COUNTS_AT + np.cumsum(sizes)
     counts = [int.from_bytes(spectrum[end - size : end], "little") for size, end in zip(sizes, ends)]
     return np.array(counts[:HI_GAIN_CHANNELS]), np.array(counts[HI_GAIN_CHANNELS:])

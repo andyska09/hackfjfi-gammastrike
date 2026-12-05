@@ -1,3 +1,5 @@
+"""Print a summary of each field of a text table or .dat file."""
+
 import argparse
 import statistics
 from collections import Counter
@@ -52,6 +54,7 @@ MOST_LISTED = 5
 
 
 def is_number(value):
+    """Say whether the text can be read as a number."""
     try:
         float(value)
     except ValueError:
@@ -60,10 +63,12 @@ def is_number(value):
 
 
 def describe_numbers(numbers):
+    """Describe numbers by their minimum, median and maximum."""
     return f"min {min(numbers):g}   median {statistics.median(numbers):g}   max {max(numbers):g}"
 
 
 def describe_texts(texts):
+    """Describe texts by their counts, or by their first and last when there are many kinds."""
     counts = Counter(texts)
     if len(counts) > MOST_LISTED:
         return f"{len(counts)} different texts, first {texts[0]}, last {texts[-1]}"
@@ -71,6 +76,7 @@ def describe_texts(texts):
 
 
 def describe(values):
+    """Describe a column of values: numbers, texts, or empty."""
     numbers = [float(value) for value in values if value and is_number(value)]
     texts = [value for value in values if value and not is_number(value)]
     parts = ([describe_numbers(numbers)] if numbers else []) + ([describe_texts(texts)] if texts else [])
@@ -78,7 +84,9 @@ def describe(values):
 
 
 def fields_and_rows(path):
+    """Read a table file and return its field names and its rows."""
     lines = Path(path).read_text(encoding="utf-8").splitlines()
+    # A raw HWK2DAT table has no header, so use the known field names
     if not lines[0].startswith("#"):
         rows = data_rows(path)
         fields_of_a_row = min(len(row) for row in rows)
@@ -89,6 +97,7 @@ def fields_and_rows(path):
 
 
 def summary(path):
+    """Return the summary text of a table file."""
     fields, rows = fields_and_rows(path)
     width = max(len(name) for name in fields)
     lines = [f"{len(rows)} data rows in {path}", "", f"{'#':>2}  {'field':<{width}} {'filled':>6}  values"]
@@ -100,6 +109,7 @@ def summary(path):
 
 
 def main():
+    """Read the command line and print the summary."""
     parser = argparse.ArgumentParser(
         description="Print a summary of each field of a text table of HWK2DAT.EXE or of a .dat file."
     )

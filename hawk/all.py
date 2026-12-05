@@ -26,10 +26,12 @@ DECODER_BINARIES = ("E0001011.200", "D2103241.243")
 
 
 def convert_and_correct(table, dat):
+    """Convert the table and apply all corrections, with the peak shifts of the calibration spectra."""
     convert(table, dat, full=True, peak_shifts=[peak_shift_per_unit(path) for path in SPECTRA])
 
 
 def plot_flight(dat, out):
+    """Draw the map, dashboard and globe of a flight."""
     flight = read_dat(dat)
     out.mkdir(parents=True, exist_ok=True)
     plot_map(flight, dat.name, out / f"{dat.stem}_map.png")
@@ -38,20 +40,24 @@ def plot_flight(dat, out):
 
 
 def animate_flight(dat):
+    """Write an animated GIF of the flight next to its .dat file."""
     write_gif(read_dat(dat), dat.name, dat.with_name(f"{dat.stem}_flight.gif"))
 
 
 def compare_with_the_uncorrected(uncorrected, corrected, sections):
+    """Draw the corrected table against the uncorrected one, with the faulty sections."""
     names = (uncorrected.name, corrected.name)
     path = corrected.with_name(f"{corrected.stem}_comparison.png")
     plot_comparison(read_table(uncorrected), read_table(corrected), read_table(sections), names, path)
 
 
 def plot_calibration_spectra(spectra, out):
+    """Draw the calibration spectra as an HTML page."""
     plot_spectra(read_spectra(spectra), spectra.name, out / f"{spectra.stem}.html")
 
 
 def steps(root, have_dosbox):
+    """Return the list of (label, function) steps, in the order of the sub-tasks."""
     conversion, plots, corrections = root / "1_conversion", root / "2_plots", root / "3_corrections"
     dos_programs, decoded = root / "4_dos_programs", root / "5_decoder"
     simple, full = conversion / "task1_simple.dat", corrections / "task1_full.dat"
@@ -86,17 +92,20 @@ def steps(root, have_dosbox):
 
 
 def run(listed_steps):
+    """Run each step in order and print its number. Stop at the first failure."""
     for number, (label, step) in enumerate(listed_steps, 1):
         print(f"step {number}/{len(listed_steps)}, sub-task {label}", flush=True)
         step()
 
 
 def main():
+    """Read the command line, check for DOSBox-X and run all the steps."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "root", type=Path, nargs="?", default=RESULTS, help="the folder for the results, by default results/"
     )
     root = parser.parse_args().root
+    # The DOS programs need DOSBox-X, so skip them without it
     have_dosbox = shutil.which("dosbox-x") is not None
     if not have_dosbox:
         print(f"{dos.NO_DOSBOX} Skipped: the DOS programs of sub-task 4, in {root / '4_dos_programs'}.")

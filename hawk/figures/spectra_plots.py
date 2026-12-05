@@ -1,3 +1,5 @@
+"""Interactive figure of the calibration spectra with a slider over voltage or temperature."""
+
 import argparse
 from pathlib import Path
 
@@ -18,12 +20,14 @@ QUANTITY = {"V": "high voltage", "°C": "temperature"}
 
 
 def highest_count(spectra, window):
+    """Return the highest count inside the lineal energy window, with some headroom on top."""
     low, high = window
     rows = (spectra.lineal_energy >= low) & (spectra.lineal_energy <= high)
     return HEADROOM * spectra.counts[rows].max()
 
 
 def spectrum(spectra, column, rows, color, width, name):
+    """Return a plotly line of one spectrum, for the channels in `rows`."""
     return go.Scatter(
         x=spectra.lineal_energy[rows],
         y=spectra.counts[rows, column],
@@ -37,6 +41,7 @@ def spectrum(spectra, column, rows, color, width, name):
 
 
 def vertical_line(lineal_energy, top, color, dash, name):
+    """Return a plotly vertical line at the given lineal energy."""
     return go.Scatter(
         x=[lineal_energy, lineal_energy],
         y=[0, top],
@@ -48,11 +53,14 @@ def vertical_line(lineal_energy, top, color, dash, name):
 
 
 def plot_spectra(spectra, name, path):
+    """Build the page with two panels (low end and alpha peak) and a slider, and write it to `path`."""
+    # The reference is the spectrum whose alpha peak is closest to the target.
     centres = peak_centres(spectra)
     reference = np.argmin(np.abs(centres - TARGET_PEAK))
     labels = [f"{setting:g} {spectra.unit}" for setting in spectra.settings]
     readouts = [f"{label}: alpha peak at {centre:.2f} keV/µm" for label, centre in zip(labels, centres)]
     hi_gain = spectra.lineal_energy <= HI_GAIN_TOP
+    # Panel 1 shows the hi-gain channels, panel 2 the lo-gain ones.
     panels = ((1, hi_gain), (2, ~hi_gain))
     peak_top = highest_count(spectra, PEAK_RANGE)
 
@@ -64,6 +72,7 @@ def plot_spectra(spectra, name, path):
     for panel, rows in panels:
         trace = spectrum(spectra, reference, rows, RAW_COLOR, 3, f"reference: {labels[reference]}")
         figure.add_trace(trace, row=1, col=panel)
+    # One spectrum and one peak line per setting; only the first is visible at the start.
     for column, centre in enumerate(centres):
         selected = {"visible": column == 0, "meta": column}
         for panel, rows in panels:
@@ -74,6 +83,7 @@ def plot_spectra(spectra, name, path):
     target = f"{TARGET_PEAK:g} keV/µm, from the task text"
     figure.add_trace(vertical_line(TARGET_PEAK, peak_top, QUIET_INK, "dot", target), row=1, col=2)
 
+    # Each slider step shows the traces of one setting and updates the readout text.
     steps = [
         {
             "label": label,
@@ -139,6 +149,7 @@ def plot_spectra(spectra, name, path):
 
 
 def main():
+    """Read the command line and write the figure of one helper file."""
     parser = argparse.ArgumentParser(
         description="Plot the calibration spectra of a helper file, with a slider over its voltage or temperature."
     )

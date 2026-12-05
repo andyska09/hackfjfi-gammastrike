@@ -1,3 +1,5 @@
+"""Shared colours, fonts and page layout of all figures and HTML pages."""
+
 import html
 import textwrap
 from pathlib import Path
@@ -71,6 +73,7 @@ sns.set_theme(
 
 
 def tint(color, share):
+    """Mix a colour with white; share 1 keeps the colour, 0 gives white."""
     return share * np.array(to_rgb(color)) + 1 - share
 
 
@@ -91,9 +94,12 @@ HALO = {"facecolor": PAPER, "edgecolor": "none", "alpha": 0.75, "pad": 1}
 
 
 def frame(width, height, title, sentence, source):
+    """Make an empty figure with a title, a wrapped sentence and a source note around the plot area."""
+    # Wrap the sentence to the figure width
     lines = textwrap.wrap(sentence, round(CHARACTERS_PER_INCH * width))
     total = height + TITLE_ROOM + LINE_ROOM * len(lines) + GAP + NOTE_ROOM
     figure = Figure(figsize=(width, total), layout="constrained")
+    # Keep the plot area at the requested height, with room for the notes
     figure.get_layout_engine().set(rect=(0, NOTE_ROOM / total, 1, height / total))
     left = MARGIN / width
     figure.text(left, 1 - MARGIN / total, title, size=TITLE_SIZE, weight="bold", va="top")
@@ -103,6 +109,7 @@ def frame(width, height, title, sentence, source):
 
 
 def panel(axes, letter, title, handles=None, ncols=3):
+    """Name a panel by a lettered title placed above it, built from its legend."""
     if handles is None:
         handles = axes.get_legend_handles_labels()[0]
     return axes.legend(
@@ -119,6 +126,7 @@ def panel(axes, letter, title, handles=None, ncols=3):
 
 
 def time_axis(axes, label):
+    """Format the x axis as dates."""
     locator = mdates.AutoDateLocator()
     axes.xaxis.set_major_locator(locator)
     axes.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
@@ -126,6 +134,7 @@ def time_axis(axes, label):
 
 
 def save(figure, path):
+    """Save the figure to the path."""
     figure.savefig(path)
 
 
@@ -186,6 +195,7 @@ PAGE = """<!DOCTYPE html>
 
 
 def name_panel(figure, letter, title, left, top):
+    """Add a bold lettered title above a panel of a Plotly figure."""
     figure.add_annotation(
         text=f"<b>({letter}) {title}</b>",
         x=left,
@@ -199,7 +209,9 @@ def name_panel(figure, letter, title, left, top):
 
 
 def plot_div(figure, name, with_plotly=True):
+    """Return the HTML div of a Plotly figure in the common style."""
     figure.update_layout(template=TEMPLATE)
+    # Plotly fills the page, and ships its script only once
     plot = figure.to_html(
         full_html=False, include_plotlyjs=with_plotly, div_id=name, default_height="100%", config={"responsive": True}
     )
@@ -207,10 +219,12 @@ def plot_div(figure, name, with_plotly=True):
 
 
 def page(title, sentence, source, body):
+    """Return the whole HTML page with the title, sentence, source and body."""
     texts = {"title": title, "sentence": sentence, "source": source}
     return PAGE.format(css=CSS, body=body, **{name: html.escape(text) for name, text in texts.items()})
 
 
 def write_page(figure, path, title, sentence, source):
+    """Write a Plotly figure as a full HTML page."""
     body = plot_div(figure, Path(path).stem)
     Path(path).write_text(page(title, sentence, source, body), encoding="utf-8")

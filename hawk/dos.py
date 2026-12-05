@@ -1,3 +1,5 @@
+"""Run the DOS programs HWK2DAT.EXE and SPECT2.EXE in DOSBox-X and plot their results."""
+
 import argparse
 import os
 import shutil
@@ -49,14 +51,18 @@ DOSE_HEADER = (
 
 
 class Part(NamedTuple):
+    """The minutes and the merged spectrum of one part of the flight."""
+
     minutes: int
     merged: Spectrum
 
 
 def run_dos_programs(binary, table, spectra):
+    """Run both DOS programs in DOSBox-X and copy their outputs to the given files."""
     dosbox = shutil.which("dosbox-x")
     if dosbox is None:
         raise SystemExit(NO_DOSBOX)
+    # DOS programs need a short plain folder, so work in a temporary one
     with tempfile.TemporaryDirectory() as work:
         for program in PROGRAMS:
             shutil.copy(ASSIGNMENT / program, work)
@@ -67,9 +73,11 @@ def run_dos_programs(binary, table, spectra):
             f"HWK2DAT {binary.name}>OUT.HW2",
             f"SPECT2 t {WHOLE_FILE} {binary.name}>OUT.SP2",
         ]
+        # Each DOS line becomes a -c command for DOSBox-X
         commands = [part for line in dos_lines for part in ("-c", line)]
         subprocess.run(
             [dosbox, *DOSBOX_FLAGS, *commands],
+            # Dummy video and audio drivers keep DOSBox-X from opening a window
             env={**os.environ, **NO_WINDOW},
             capture_output=True,
             timeout=TIME_LIMIT_S,
@@ -82,12 +90,15 @@ def run_dos_programs(binary, table, spectra):
 
 
 def first_row_after_the_hv_fault(records, setpoint):
+    """Return the first row after the high voltage leaves its setpoint for two rows."""
     off = [abs(abs(row.high_voltage) - abs(setpoint)) > VOLTAGE_BAND for row in records]
+    # One bad row is noise, two in a row is a fault
     lasting = [first and second for first, second in zip(off, off[1:])]
     return lasting.index(True) + 1 if any(lasting) else len(records)
 
 
 def spectra_before_and_after_the_hv_fault(binary, records, setpoint, width_of_the_lo_gain):
+    """Add up the spectra before and after the high voltage fault."""
     minutes = [unpack(record) for record in read(binary) if record[0] == SPECTRUM][: len(records)]
     split = first_row_after_the_hv_fault(records, setpoint)
     parts = []
@@ -95,6 +106,7 @@ def spectra_before_and_after_the_hv_fault(binary, records, setpoint, width_of_th
         if not chosen:
             parts.append(Part(0, None))
             continue
+        # Add up the minutes channel by channel
         hi_gain = np.sum([hi for hi, _ in chosen], axis=0, dtype=int)
         lo_gain = np.sum([lo for _, lo in chosen], axis=0, dtype=int)
         merged = merge(spectrum(hi_gain, HI_GAIN_WIDTH), spectrum(lo_gain, width_of_the_lo_gain))
@@ -103,12 +115,14 @@ def spectra_before_and_after_the_hv_fault(binary, records, setpoint, width_of_th
 
 
 def dose_lines(records, cumulative):
+    """Write one text line per row of the dose file."""
     return [
         ", ".join([row.time.isoformat()] + [f"{value:.6f}" for value in sums]) for row, sums in zip(records, cumulative)
     ]
 
 
 def process(binary, folder):
+    """Run the DOS programs on one binary file and write the tables, spectra and figure."""
     name = binary.stem
     table, spectra = folder / f"{name}.hw2", folder / f"{name}.sp2"
     folder.mkdir(parents=True, exist_ok=True)
@@ -143,6 +157,7 @@ def process(binary, folder):
 
 
 def main():
+    """Read the command line and process the file."""
     parser = argparse.ArgumentParser(
         description="Run HWK2DAT.EXE and SPECT2.EXE on a binary file of the Hawk, in DOSBox-X. "
         "Write their raw outputs, the cumulative dose over time, one merged spectrum, and one figure."
