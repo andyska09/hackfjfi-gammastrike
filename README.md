@@ -38,7 +38,8 @@ The code does the five sub-tasks of the assignment:
    spectrum.
 5. It decodes a binary file without the DOS programs (the command above), and compares two detectors on one flight.
 
-The method is in [research/notes/solution.md](research/notes/solution.md).
+The method is in [research/notes/solution.md](research/notes/solution.md). The findings of each sub-task, with their
+figures, are in [report.md](report.md).
 
 ## How to install and run it
 
