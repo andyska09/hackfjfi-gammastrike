@@ -1,6 +1,6 @@
 # Fixes before the submission
 
-State of 5 Dec 2026, 16:21. Each task has three fixes, the heaviest first. The to-dos that belong to no fix
+State of 5 Dec 2026, 16:21. Each task has its open fixes, the heaviest first. The to-dos that belong to no fix
 follow under `# TODOS`, and the ideas from the branches of the team under `# FROM THE TEAM BRANCHES`.
 
 ## S1: conversion
@@ -54,8 +54,6 @@ follow under `# TODOS`, and the ideas from the branches of the team under `# FRO
 2. **The $y \cdot d(y)$ panel has a false spike.** It is 0.32 high at the last lo-gain channel, near
    1535 keV/µm, and a few events make it. The counts also rise again from about 1000 keV/µm up, and nothing
    explains that. Open, Ondřej decides: the plot with grouped channels.
-3. **The program names only the macOS install.** [dos.py:54](../../hawk/dos.py#L54) stops with
-   `brew install dosbox-x`. A jury member on Linux or Windows gets no help.
 
 ## S5: decoder
 

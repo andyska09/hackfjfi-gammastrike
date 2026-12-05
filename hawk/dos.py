@@ -28,6 +28,11 @@ WHOLE_FILE = "01jan00 00:00 31dec99 23:59"
 DOSBOX_FLAGS = ("-silent", "-nopromptfolder", "-defaultconf", "-nolog")
 NO_WINDOW = {"SDL_VIDEODRIVER": "dummy", "SDL_AUDIODRIVER": "dummy"}
 TIME_LIMIT_S = 180
+NO_DOSBOX = (
+    "DOSBox-X runs the DOS programs, and it is not installed. macOS: brew install dosbox-x. "
+    "Debian or Ubuntu: sudo apt install dosbox-x. Other Linux: flatpak install flathub com.dosbox_x.DOSBox-X. "
+    "Windows: winget search DOSBox-X, then winget install it, and put dosbox-x on the PATH."
+)
 
 DOSE_HEADER = (
     "# time [detector clock], cumulative_dose [uGy], cumulative_dose_equivalent [uSv], "
@@ -51,7 +56,7 @@ class Accumulated(NamedTuple):
 def run_dos_programs(binary, table, spectra):
     dosbox = shutil.which("dosbox-x")
     if dosbox is None:
-        raise SystemExit("DOSBox-X runs the DOS programs, and it is not installed: brew install dosbox-x")
+        raise SystemExit(NO_DOSBOX)
     with tempfile.TemporaryDirectory() as work:
         for program in PROGRAMS:
             shutil.copy(ASSIGNMENT / program, work)

@@ -54,3 +54,9 @@ def test_merged_spectrum_below_the_gamma_cutoff_holds_the_gamma_counts_of_the_ta
     merged = merged_spectrum_of_the_file()
     below_cutoff = merged.lower_edge < GAMMA_CUTOFF - HI_GAIN_WIDTH / 2
     assert merged.counts[below_cutoff].sum() == counts_of_the_table("gamma_counts")
+
+
+def test_the_message_for_a_missing_dosbox_names_the_install_on_every_system():
+    from hawk.dos import NO_DOSBOX
+
+    assert "brew" in NO_DOSBOX and "apt" in NO_DOSBOX and "winget" in NO_DOSBOX
