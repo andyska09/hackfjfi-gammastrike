@@ -2,15 +2,18 @@ import pathlib
 
 import numpy as np
 import pytest
+from scipy.stats import chi2_contingency
 
 from hawk.analysis.spectrum import HI_GAIN_WIDTH, merge, read_accumulated, spectrum
-from hawk.formats.table import data_rows, lo_gain_width, record
+from hawk.formats.binary import SPECTRUM, read, unpack
+from hawk.formats.table import data_rows, high_voltage_setpoint, lo_gain_width, record
 
 RESULTS = pathlib.Path(__file__).resolve().parents[1] / "results" / "4_dos_programs"
 ASSIGNMENT = pathlib.Path(__file__).resolve().parents[1] / "assignments" / "2"
 TABLE, SPECTRA = RESULTS / "E1906211.hw2", RESULTS / "E1906211.sp2"
 GAMMA_CUTOFF = 10.0
 TOTAL_LIMIT = 0.002
+SAME_SHAPE_LIMIT = 0.01
 
 
 def sorted_by_both_mcas(lineal_energies, width_of_the_lo_gain):
@@ -63,14 +66,38 @@ def test_the_message_for_a_missing_dosbox_names_the_install_on_every_system():
     assert "brew" in NO_DOSBOX and "apt" in NO_DOSBOX and "winget" in NO_DOSBOX
 
 
-def test_the_spectra_before_and_after_the_hv_fault_hold_the_total_counts_within_two_thousandths_and_split_at_12_26():
+def test_the_spectra_before_and_after_the_hv_fault_hold_the_total_counts_within_two_thousandths_and_split_after_12_26():
     from hawk.dos import spectra_before_and_after_the_hv_fault
 
     records = [record(row) for row in data_rows(TABLE)]
     before, after = spectra_before_and_after_the_hv_fault(ASSIGNMENT / "E1906211.222", records, -722, 1.5)
-    assert (before.minutes, after.minutes) == (2, 6)
+    assert (before.minutes, after.minutes) == (3, 5)
     events = before.merged.counts.sum() + after.merged.counts.sum()
     assert abs(events / counts_of_the_table("total_counts") - 1) <= TOTAL_LIMIT
+
+
+def chance_of_the_same_hi_gain_shape(first, second):
+    kept = first + second > 0
+    return chi2_contingency([first[kept], second[kept]]).pvalue
+
+
+def test_the_last_minute_before_the_hv_fault_has_the_hi_gain_shape_of_the_minute_before_it_and_the_next_does_not():
+    from hawk.dos import first_row_after_the_hv_fault
+
+    records = [record(row) for row in data_rows(TABLE)]
+    split = first_row_after_the_hv_fault(records, high_voltage_setpoint(TABLE))
+    hi_gains = [unpack(chunk)[0] for chunk in read(ASSIGNMENT / "E1906211.222") if chunk[0] == SPECTRUM]
+    assert chance_of_the_same_hi_gain_shape(hi_gains[split - 2], hi_gains[split - 1]) > SAME_SHAPE_LIMIT
+    assert chance_of_the_same_hi_gain_shape(hi_gains[split - 1], hi_gains[split]) < SAME_SHAPE_LIMIT
+
+
+def test_one_data_row_with_the_high_voltage_off_at_power_on_is_no_hv_fault_that_splits_the_spectra():
+    from hawk.dos import first_row_after_the_hv_fault
+
+    flight_table = RESULTS / "E0001011.hw2"
+    records = [record(row) for row in data_rows(flight_table)]
+    assert abs(abs(records[0].high_voltage) - abs(high_voltage_setpoint(flight_table))) > 2
+    assert first_row_after_the_hv_fault(records, high_voltage_setpoint(flight_table)) == len(records)
 
 
 def test_the_dose_distribution_on_logarithmic_bins_has_area_one_and_no_spike_at_its_end():

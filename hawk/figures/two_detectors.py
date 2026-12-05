@@ -12,7 +12,7 @@ from hawk.figures.decoder_plots import ROOM_FOR_THE_LEGEND
 from hawk.figures.dos_plots import LOWEST_LINEAL_ENERGY, edges
 
 COLORS = ("#6a4ce2", "#008a17")
-DOSE_RATE, DOSE_EQUIVALENT_RATE = 0, 1
+DOSE_RATE, DOSE_EQUIVALENT_RATE, BURST = 0, 1, 8
 HIGH_LET_DOSE_AND_ITS_ERROR, WITHOUT_THE_BURSTS_AND_ITS_ERROR = (4, 5), (6, 7)
 LARGEST_ROW_SHIFT = 10
 LINE, DASHED_LINE = {"linewidth": 1.1}, {"linewidth": 1.1, "linestyle": "--"}
@@ -50,7 +50,18 @@ def on_the_clock_of(first, second):
     row_shift = max(shifts, key=lambda shift: agreement(first, second, shift))
     rows_of_the_first, rows_of_the_second = paired_rows(first, second, row_shift)
     clock_shift = np.median(second.time[rows_of_the_second] - first.time[rows_of_the_first])
-    return first._replace(time=first.time + clock_shift), clock_shift, agreement(first, second, row_shift)
+    return first._replace(time=first.time + clock_shift), clock_shift, row_shift, agreement(first, second, row_shift)
+
+
+def high_let_gap(first, second, row_shift):
+    detectors, rows = (first, second), paired_rows(first, second, row_shift)
+    no_burst = np.all([detector.values[pair, BURST] == 0 for detector, pair in zip(detectors, rows)], axis=0)
+    dose, error = HIGH_LET_DOSE_AND_ITS_ERROR
+    doses = np.array([np.diff(d.values[:, dose], prepend=0)[pair[no_burst]].sum() for d, pair in zip(detectors, rows)])
+    squares = [np.diff(d.values[:, error] ** 2, prepend=0)[pair[no_burst]].sum() for d, pair in zip(detectors, rows)]
+    errors = np.sqrt(squares)
+    gap = doses[1] - doses[0]
+    return doses, errors, 100 * gap / doses[0], gap / np.hypot(*errors)
 
 
 def plot_over_time(axes, detectors, column, title, ylabel, line, **scale):
@@ -100,7 +111,7 @@ def plot_spectra(axes, detectors):
 
 def compare(folder, first_name, second_name):
     second = read_detector(folder, second_name)
-    first, clock_shift, correlation = on_the_clock_of(read_detector(folder, first_name), second)
+    first, clock_shift, row_shift, correlation = on_the_clock_of(read_detector(folder, first_name), second)
     detectors = (first, second)
     figure = Figure(figsize=(14, 9), layout="constrained")
     left, right = figure.add_gridspec(1, 2)
@@ -136,6 +147,18 @@ def compare(folder, first_name, second_name):
         axes.xaxis.set_major_locator(locator)
         axes.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
         axes.set_xlabel(f"time [clock of {second.name}]")
+    doses, errors, percent, sigmas = high_let_gap(first, second, row_shift)
+    high_let.text(
+        0.98,
+        0.04,
+        "paired minutes without bursts:\n"
+        f"{doses[0]:.3f} ± {errors[0]:.3f} against {doses[1]:.3f} ± {errors[1]:.3f} µGy,\n"
+        f"a gap of {percent:.0f} % = {sigmas:.1f} times its counting error",
+        transform=high_let.transAxes,
+        ha="right",
+        va="bottom",
+        bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.9},
+    )
     seconds = clock_shift / np.timedelta64(1, "s")
     figure.suptitle(
         f"Two detectors on one flight: {first.name} and {second.name}\n"

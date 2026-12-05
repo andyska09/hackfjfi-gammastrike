@@ -81,14 +81,15 @@ def run_dos_programs(binary, table, spectra):
             shutil.copy(Path(work) / output, target)
 
 
-def first_hv_fault(records, setpoint):
+def first_row_after_the_hv_fault(records, setpoint):
     off = [abs(abs(row.high_voltage) - abs(setpoint)) > VOLTAGE_BAND for row in records]
-    return off.index(True) if any(off) else len(records)
+    lasting = [first and second for first, second in zip(off, off[1:])]
+    return lasting.index(True) + 1 if any(lasting) else len(records)
 
 
 def spectra_before_and_after_the_hv_fault(binary, records, setpoint, width_of_the_lo_gain):
     minutes = [unpack(record) for record in read(binary) if record[0] == SPECTRUM][: len(records)]
-    split = first_hv_fault(records, setpoint)
+    split = first_row_after_the_hv_fault(records, setpoint)
     parts = []
     for chosen in (minutes[:split], minutes[split:]):
         if not chosen:

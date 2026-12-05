@@ -18,7 +18,7 @@ from hawk.formats.binary import SPECTRUM, read, unpack
 from hawk.formats.hwk2dat import table as text_of_the_table
 from hawk.formats.spect2 import TABLE, WHOLE_FILE
 from hawk.formats.spect2 import spectra as text_of_the_spectra
-from hawk.formats.table import cumulative_dose, data_rows, lo_gain_width, record, write
+from hawk.formats.table import HOURS_PER_ROW, cumulative_dose, data_rows, lo_gain_width, record, write
 
 JOULE_PER_KEV = 1.602176634e-16
 METRE_PER_MICROMETRE = 1e-6
@@ -33,6 +33,7 @@ MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE = (
     / (math.pi * DENSITY_OF_TISSUE_KG_PER_M3 * DIAMETER_OF_THE_SPHERE_M**2)
 )
 HIGH_LET_BORDER = 25.6
+GAMMA_CUTOFF = 10.0
 LARGEST_CHANGE_OF_THE_COUNTS = 3
 
 DOSE_HEADER = (
@@ -65,6 +66,14 @@ def dose(merged, above=0.0):
 def squared_counting_error(merged, above=0.0):
     counts, lineal_energy = events(merged, above)
     return MICROGRAY_PER_COUNT_AND_KEV_PER_MICROMETRE**2 * np.sum(counts * lineal_energy**2)
+
+
+def written_over_the_spectra(rows, minutes):
+    written_below = HOURS_PER_ROW * sum(row.gamma_dose_rate for row in rows)
+    written_above = HOURS_PER_ROW * sum(row.dose_rate for row in rows) - written_below
+    above = sum(dose(minute, above=GAMMA_CUTOFF) for minute in minutes)
+    below = sum(dose(minute) for minute in minutes) - above
+    return written_below / below, written_above / above
 
 
 def above_the_quiet_row_before(counts):
@@ -126,6 +135,8 @@ def process(binary, folder):
         merged,
         join(accumulated.lo_gain),
         HIGH_LET_BORDER,
+        written_over_the_spectra(rows, minutes),
+        GAMMA_CUTOFF,
         name,
         folder / f"{name}.png",
     )

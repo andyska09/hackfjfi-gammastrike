@@ -4,7 +4,15 @@ import pathlib
 import numpy as np
 import pytest
 
-from hawk.analysis.decoder import HIGH_LET_BORDER, bursts, dose, process, squared_counting_error
+from hawk.analysis.decoder import (
+    HIGH_LET_BORDER,
+    bursts,
+    dose,
+    merged_spectra_of_the_minutes,
+    process,
+    squared_counting_error,
+    written_over_the_spectra,
+)
 from hawk.analysis.spectrum import HI_GAIN_WIDTH, merge, spectrum
 from hawk.formats.binary import SPECTRUM, read, records, unpack
 from hawk.formats.hwk2dat import table
@@ -143,6 +151,13 @@ def test_dose_above_the_gamma_cutoff_that_the_detector_wrote_equals_its_dose_per
         lineal_energy = lineal_energy_above_the_gamma_cutoff_as_the_detector_sums_it(hi_gain, lo_gain, width)
         from_the_events = MICROGRAY_OF_THE_DETECTOR_PER_COUNT_AND_KEV_PER_MICROMETRE * lineal_energy
         assert written == pytest.approx(from_the_events, abs=room)
+
+
+def test_flight_detector_wrote_1_314_times_the_dose_of_the_spectra_below_the_gamma_cutoff_and_1_0045_times_above():
+    text_table = DOS_OUTPUTS / "E0001011.hw2"
+    rows = [record(row) for row in data_rows(text_table)]
+    minutes = merged_spectra_of_the_minutes(read(ASSIGNMENT / FLIGHT_FILE), lo_gain_width(text_table))
+    assert written_over_the_spectra(rows, minutes) == pytest.approx((1.314, 1.0045), abs=1e-3)
 
 
 def test_a_changed_byte_breaks_the_checksum_of_its_record():

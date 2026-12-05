@@ -13,6 +13,7 @@ BURST_BAND = {"facecolor": tint("#f2a600", 0.35), "linewidth": 0}
 WRITTEN, OF_THE_SPECTRA, HIGH_LET, HIGH_LET_ERROR, WITHOUT_THE_BURSTS, ERROR_WITHOUT_THE_BURSTS = range(6)
 LINE, WIDE_LINE, DASHED_LINE = {"linewidth": 1.2}, {"linewidth": 2.6}, {"linewidth": 1.2, "linestyle": "--"}
 ROOM_FOR_THE_LEGEND, ROOM_FOR_THE_LEGEND_ON_A_LOG_AXIS = 1.4, 8
+ROOM_FOR_THE_LEGEND_WITH_ITS_TITLE = 1.6
 
 
 def shade_bursts(axes, time, burst):
@@ -36,7 +37,7 @@ def plot_rates(axes, time, rows, burst):
     axes.legend(handles=axes.get_legend_handles_labels()[0] + band, loc="upper left", **WHITE_BOX)
 
 
-def plot_cumulative_doses(axes, time, cumulative, border):
+def plot_cumulative_doses(axes, time, cumulative, border, written_over_the_spectra, cutoff):
     last = cumulative[-1]
     high_let = f"{last[HIGH_LET]:.3f} ± {last[HIGH_LET_ERROR]:.3f} µGy"
     without_the_bursts = f"{last[WITHOUT_THE_BURSTS]:.3f} ± {last[ERROR_WITHOUT_THE_BURSTS]:.3f} µGy"
@@ -47,9 +48,17 @@ def plot_cumulative_doses(axes, time, cumulative, border):
         (WITHOUT_THE_BURSTS, HIGH_LET_COLOR, DASHED_LINE, f"high-LET only, without the bursts: {without_the_bursts}"),
     ):
         axes.plot(time, cumulative[:, column], color=color, label=label, **line)
-    axes.set_ylim(0, ROOM_FOR_THE_LEGEND * cumulative.max())
+    axes.set_ylim(0, ROOM_FOR_THE_LEGEND_WITH_ITS_TITLE * cumulative.max())
     axes.set(title="Cumulative dose over time", ylabel="cumulative dose [µGy]")
-    axes.legend(loc="upper left", **WHITE_BOX)
+    below, above = written_over_the_spectra
+    axes.legend(
+        loc="upper left",
+        title=f"the detector wrote {below:.2f} times the dose of the spectra below {cutoff:g} keV/µm, "
+        f"and {above:.2f} times above",
+        title_fontsize="small",
+        alignment="left",
+        **WHITE_BOX,
+    )
 
 
 def plot_spectra_with_the_high_let_part(axes, accumulated, merged, join, border):
@@ -63,7 +72,9 @@ def plot_spectra_with_the_high_let_part(axes, accumulated, merged, join, border)
     axes.xaxis.set_major_formatter("{x:g}")
 
 
-def plot_rates_dose_and_spectrum(rows, cumulative, burst, accumulated, merged, join, border, name, path):
+def plot_rates_dose_and_spectrum(
+    rows, cumulative, burst, accumulated, merged, join, border, written_over_the_spectra, cutoff, name, path
+):
     time = np.array([row.time for row in rows], dtype="datetime64[s]")
     figure = Figure(figsize=(14, 8), layout="constrained")
     left, right = figure.add_gridspec(1, 2)
@@ -74,7 +85,7 @@ def plot_rates_dose_and_spectrum(rows, cumulative, burst, accumulated, merged, j
     for axes in (rates, doses):
         shade_bursts(axes, time, burst)
     plot_rates(rates, time, rows, burst)
-    plot_cumulative_doses(doses, time, cumulative, border)
+    plot_cumulative_doses(doses, time, cumulative, border, written_over_the_spectra, cutoff)
     plot_spectra_with_the_high_let_part(spectra, accumulated, merged, join, border)
     for axes in (rates, doses, spectra):
         axes.grid()

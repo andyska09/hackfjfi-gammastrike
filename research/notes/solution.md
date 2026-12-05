@@ -52,6 +52,9 @@ The full form has nine more columns:
 - Check: $t$ is the same for every data row. The time from one data row to the next is 56 s
   to 64 s, and 42 s for the last data row. For a time that is 10 % longer, $D$ is
   0.6 % ± 0.6 % larger.
+- Check: in each data row of the two binary files of version 2.0, the dead time factor equals
+  $1 / (1 - N \tau / t)$, with the total counts $N$ of the data row and $\tau$ = 64.0002 µs, within the
+  rounding of the printed number.
 
 ## Shift of the alpha peak
 
@@ -235,6 +238,7 @@ The input is a binary file of the Hawk. The output has four parts:
   print them;
 - the cumulative dose over time;
 - the merged spectrum;
+- if two data rows in a row have $\lvert \Delta U \rvert > b_U$, two more merged spectra: before and after the fault;
 - one figure.
 
 1. The manufacturer's two programs run in a DOS emulator, on a copy of the binary file in the format of
@@ -247,6 +251,9 @@ The input is a binary file of the Hawk. The output has four parts:
    them, and once times its dead time factor.
 4. The merged spectrum takes the hi-gain channels below the join, then the lo-gain channels from the join
    up.
+5. The spectrum before the fault adds up the spectra of the binary file of the data rows up to and including
+   the first of two data rows in a row with $\lvert \Delta U \rvert > b_U$. The spectrum after the fault adds up those of the
+   data rows after it. Each one merges as in step 4.
 
 The cumulative dose has one line per data row:
 
@@ -299,6 +306,12 @@ $$
 - The title gives the name of the binary file and the date of its first data row.
 - Check: the counts of the merged spectrum sum to the total counts of all data rows, within 0.2 %.
 - Check: the counts of the merged spectrum below $y_\gamma$ sum to the gamma counts of all data rows.
+- Check: in the binary file of the calibration, a chi-square test of the shapes of two hi-gains gives
+  $p > 0.01$ for the last data row before the fault against the data row before it, and $p < 0.01$ for the
+  first data row after the fault against the data row before it.
+- Check: in the merged spectrum of each of the three binary files of the task, the first channel starts at
+  0 keV/µm, each channel starts where the channel before it ends, and the last channel ends at the top of the
+  lo-gain.
 
 ## Binary file to records
 
@@ -436,7 +449,7 @@ The figure has three panels:
 | panel | content |
 |:--|:--|
 | rates | the dose rate and the dose equivalent rate over time, on a logarithmic axis |
-| cumulative dose | the three cumulative doses and the cumulative high-LET dose without the bursts over time. The key gives the last value of both high-LET doses with its counting error |
+| cumulative dose | the three cumulative doses and the cumulative high-LET dose without the bursts over time. The key gives the last value of both high-LET doses with its counting error. It also gives the dose that the detector wrote over the dose of the spectra, once below $y_\gamma$ and once above it |
 | spectra | the merged spectrum in counts per keV/µm, on two logarithmic axes. The hi-gain and the lo-gain lie behind it. A line marks the join, and a band marks the lineal energies above $y_L$ |
 
 - The conversion stops if the number of spectrum records is not the number of data rows.
@@ -458,6 +471,8 @@ The figure has three panels:
   detector wrote equals $k_d$ times the sum of the lineal energies of its events above $y_\gamma$, within the
   rounding of the written numbers. There the lineal energy of an event is the middle of its hi-gain channel
   up to channel $q_d$, and the middle of its lo-gain channel above it.
+- Check: for the binary file of the flight in the format of version 2.0, the dose that the detector wrote is
+  1.314 times the dose of the spectra below $y_\gamma$, and 1.0045 times above it.
 
 ## Two detectors to a figure
 
@@ -477,7 +492,7 @@ on the clock of the second detector.
 | dose equivalent rate | $\dot H$ of both detectors over time, on a logarithmic axis |
 | quality factor | $\dot H / \dot D$ of each data row of both detectors, as points on a logarithmic axis |
 | spectra | the merged spectra of both detectors in counts per keV/µm, on two logarithmic axes |
-| cumulative high-LET dose | the cumulative high-LET dose of both detectors over time, with all data rows and without the bursts. The key gives each last value with its counting error |
+| cumulative high-LET dose | the cumulative high-LET dose of both detectors over time, with all data rows and without the bursts. The key gives each last value with its counting error. A text gives the high-LET dose of both detectors over the paired data rows that are a burst in neither detector, each with its counting error, and the gap of the second from the first in percent of the first and in units of its counting error, the root of the sum of the two squared counting errors |
 
 - Each detector has one colour in all panels.
 - The three panels of the rates and of the quality factor share one time axis.
