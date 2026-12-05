@@ -1,7 +1,7 @@
 # Fixes before the submission
 
 State of 5 Dec 2026, 16:21. Each task has three fixes, the heaviest first. The to-dos that belong to no fix
-follow under `# TODOS`.
+follow under `# TODOS`, and the ideas from the branches of the team under `# FROM THE TEAM BRANCHES`.
 
 ## S1: conversion
 
@@ -87,6 +87,7 @@ Sorted by importance. A fix from the list above is not repeated here.
      ```
 2. **Fix the graphs of S4 and S5.** Ondřej wrote this to-do and did not say what is wrong. The fixes of S4 and
    S5 above name the faults that the agent saw.
+2.1. **3D replay of the flight** We replay the plane flying from one city to another on the globe, it will have a popup with the values so can see how they change, the outline of the text box will be the color of the dose they incur, so during the flight it will change. This just for fun demonstration purposes.
 3. **Check the facts from the web search against their sources,** before the README cites them: the size of
    the sphere, the dead time rule and the versions of the Hawk. One sub-agent found them. Only the dose
    formula is checked, in `research/papers/green1999.md`.
@@ -171,3 +172,50 @@ Sorted by importance. A fix from the list above is not repeated here.
       - The overflow channel of the hi-gain is the "unwanted peak" of the task text.
       - Two `.dat` files, not one: each file holds one table.
 12. **Merge `ondrej` into `main` before 23:59.** `main` is 21 commits behind, and only `main` counts.
+
+# FROM THE TEAM BRANCHES
+
+The top 3 ideas of `origin/patrik` and of `origin/third_iteration` that `ondrej` does not have, from a study of
+5 Dec 2026. A path under a branch is a path in that branch. Copies of both branches are in
+`scratch/branch_patrik/` and `scratch/branch_third/`.
+
+## `origin/patrik`
+
+1. **One command that rebuilds everything.** `hawk all` in `hawk/cli.py:150-178` runs 12 steps and stops at the
+   first failure. `--offline` skips the steps that need the network. It ran in 21 s and wrote 39 files. For us:
+   about 35 lines in a new `hawk/__main__.py` that calls our `process()` functions. Without DOSBox-X it skips S4
+   and says how to install it. It closes to-do 1. `third_iteration` has the same idea.
+2. **PARMA along the route.** PARMA is the model inside EXPACS. `hawk/external.py:90-135` downloads
+   `parma_cpp.zip` from JAEA, checks its SHA-256 hash and compiles it with the 58 lines of
+   `hawk/parma_driver.cpp`. `hawk/flight.py:189-249` plots the model against the measured dose rate. A first run
+   took 31 s. At cruise the model gives 6.71 µSv/h and `task1` gives 0.181 µSv/h, 35 times less. For us: about
+   100 lines of Python and 58 of C++. It needs a C++ compiler and the network on the first run, and must skip
+   itself without them. Use the real GPS fixes only, not the guessed ends of Patrik's track. The figure needs a
+   clear word on the gap of 35 times. It closes fix 2 of S2. Not run again by the main agent.
+3. **Counting error of the high-LET dose.** `hawk/spectrum.py:134`. A dose from few events is uncertain, and
+   the counting error says by how much. Ours becomes 298 nGy ± 8.4 % for `E0001011.200` and 320 nGy ± 8.7 % for
+   `D2103241.243`. So the gap of 7 % between the two detectors of the bonus lies inside the error. For us: about
+   3 lines.
+
+## `origin/third_iteration`
+
+1. **The error messages of the detector.** The binary file holds `[ERROR]` texts after the first data row.
+   `HWK2DAT.EXE` drops them, and so does our copy. `hawk/binary.py:235-247` keeps each one with the data row of
+   its minute. `E0001011.200` says `[ERROR] Main Tepc Chamber` in the first minute of the burst, 17:42:20.
+   `E1906211.222` says `HV 284 V from setpoint` and 6 more HV errors from 12:26 to 12:32, and twice
+   `Hi Count <> Lo Count`. So the detector names the burst and the HV fault itself. For us: about 20 lines in
+   `binary.py` and in the two figures. It helps fix 1 of S5 and fix 1 of S4. `patrik` has the same idea. No
+   source says what "Main Tepc Chamber" means.
+2. **The rules of the detector as fault checks.** `hawk/verify.py:330-362` tests four rules: the gamma dose is
+   never above the dose; Q is never below 1; a data row with no event above the gamma cutoff has the same dose,
+   gamma dose and dose equivalent; the dose above the cutoff is at least $k$ times 10 keV/µm for each event
+   there. None of the 787 data rows of the three binary files breaks a rule. `task1` breaks them in 278, 30, 587
+   and 69 of its 660 data rows. In the dose event, 58 of 62 data rows hold less dose than their events must
+   leave. For us: about 20 lines in [corrections.py](../../hawk/corrections.py). The third rule hits most of the
+   file, so it is one section for the whole file. It closes fix 1 of S3 and helps fix 3. `patrik` has the same
+   idea.
+3. **The 15 % rule only where the spectra cover it.** `hawk/shift_rule.py:21-23` and `hawk/faults.py:201-216`.
+   The spectra of the organizers cover 700 to 800 V and 5 to 35 °C. Outside this range the branch marks the data
+   row and does not correct it. Our correction has no limit: `--correct` on `results/4_dos_programs/E1906211.hw2`
+   writes −2892 µGy/h at 12:27. For us: about 6 lines in [corrections.py](../../hawk/corrections.py). It closes
+   fix 2 of S3.
