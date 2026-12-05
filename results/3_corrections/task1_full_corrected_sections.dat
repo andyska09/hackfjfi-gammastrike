@@ -1,6 +1,6 @@
 # fault, first [UTC], last [UTC], rows, correction
 gps_gap, 2005-01-20T03:00:11, 2005-01-20T03:12:19, 13, none
-voltage, 2005-01-20T03:00:11, 2005-01-20T03:00:11, 1, voltage_corrected
+voltage_startup, 2005-01-20T03:00:11, 2005-01-20T03:00:11, 1, none
 zero_fix, 2005-01-20T03:12:19, 2005-01-20T03:12:19, 1, zero_fix_removed
 west_flag, 2005-01-20T03:13:20, 2005-01-20T03:47:02, 35, longitude_flipped
 dose_event, 2005-01-20T06:44:22, 2005-01-20T07:56:01, 73, none

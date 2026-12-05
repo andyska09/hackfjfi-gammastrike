@@ -80,7 +80,10 @@ def describe(values):
 def fields_and_rows(path):
     lines = Path(path).read_text(encoding="utf-8").splitlines()
     if not lines[0].startswith("#"):
-        return FIELDS, data_rows(path)
+        rows = data_rows(path)
+        fields_of_a_row = min(len(row) for row in rows)
+        numbered = [f"field {index}" for index in range(fields_of_a_row)]
+        return (FIELDS if fields_of_a_row == len(FIELDS) else numbered), rows
     rows = [line.split(", ") for line in lines if not line.startswith("#")]
     return lines[0].removeprefix("# ").split(", "), [["" if value == "nan" else value for value in row] for row in rows]
 

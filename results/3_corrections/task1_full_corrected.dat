@@ -1,5 +1,5 @@
 # time [UTC], latitude [deg], longitude [deg], altitude [m], dose_rate [uGy/h], dose_equivalent_rate [uSv/h], high_voltage [V], hv_current [uA], temperature [C], gps_status, total_counts [cpm], gamma_counts [cpm], gamma_dose_rate [uGy/h], quality_factor, dead_time_correction, correction
-2005-01-20T03:00:11, nan, nan, nan, 0.09165, 0.09641, -760, 1.5, 24, Only2Sat, 90, 90, 0.08982, 1.07, 1.00010, voltage_corrected
+2005-01-20T03:00:11, nan, nan, nan, 0.09234, 0.09888, -760, 1.5, 24, Only2Sat, 90, 90, 0.08982, 1.07, 1.00010, none
 2005-01-20T03:01:07, nan, nan, nan, 0.09054, 0.10410, -734, 1.3, 23, Only2Sat, 100, 100, 0.08988, 1.15, 1.00013, none
 2005-01-20T03:02:04, nan, nan, nan, 0.09606, 0.10536, -736, 1.3, 23, Only2Sat, 99, 99, 0.09570, 1.10, 1.00011, none
 2005-01-20T03:03:02, nan, nan, nan, 0.08682, 0.10200, -735, 1.2, 23, Only2Sat, 93, 92, 0.09006, 1.18, 1.00012, none

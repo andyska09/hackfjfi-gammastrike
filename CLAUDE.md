@@ -76,7 +76,7 @@ the first probes of its data found.
   which AI tools we used, for what and how.
 - `README.md` and `AI_USE.md` are placeholders until the last step of the project. I say
   when that step starts. Take the state of the repo from
-  [solution.md](research/notes/solution.md) and [fixes.md](research/notes/fixes.md).
+  [solution.md](research/notes/solution.md).
 - Each task scores in its own way. Read the evaluation part of its `ASSIGNMENT.md` before
   you plan the work.
 

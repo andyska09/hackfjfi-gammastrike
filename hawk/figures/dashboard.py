@@ -105,6 +105,7 @@ THIN, NORMAL, WIDE, VERY_WIDE = 1.0, 1.5, 2.0, 4.5
 BAND_KEY_SIZE = 12
 PLANE_MARKER_SIZE = 14
 CLOCK_FORMAT = "%H:%M:%S"
+SPECTRUM_BOTTOM, EMPTY_BIN_BELOW_THE_BOTTOM = 0.3, 0.03
 HIDDEN_AXIS = {"showticklabels": False, "ticks": "", "showgrid": False, "mirror": True, "showspikes": False}
 UPPER_X_AXES = (("x3", "y"), ("x4", "y3"))
 MENU = {
@@ -141,8 +142,8 @@ def shown_only(figure, group):
     return [trace.meta in (None, group) for trace in figure.data]
 
 
-def stairs(values, bin_edges):
-    return np.repeat(bin_edges, 2)[1:-1], np.repeat(np.where(values > 0, values, np.nan), 2)
+def stairs(values, bin_edges, empty=np.nan):
+    return np.repeat(bin_edges, 2)[1:-1], np.repeat(np.where(values > 0, values, empty), 2)
 
 
 def route_of(table):
@@ -387,7 +388,8 @@ def file_traces(folder, name):
     common = {"meta": name, "visible": name == BINARY_FILES[0], "mode": "lines"}
     as_written = {"name": "as written by the detector", "legendgroup": "as written", **common}
     as_written["line"] = {"color": RAW_COLOR, "width": VERY_WIDE}
-    lineal_energy, counts = stairs(spectrum.counts / spectrum.width, edges(spectrum))
+    counts_per_width = spectrum.counts / spectrum.width
+    lineal_energy, counts = stairs(counts_per_width, edges(spectrum), EMPTY_BIN_BELOW_THE_BOTTOM)
     log_edges, share = dose_distribution_on_log_bins(spectrum)
     distribution_edges, distribution = stairs(share, log_edges)
     return [
@@ -421,11 +423,12 @@ def file_traces(folder, name):
         go.Scatter(
             x=lineal_energy,
             y=counts,
+            customdata=np.repeat(counts_per_width, 2),
             xaxis="x2",
             yaxis="y3",
             name="merged spectrum",
             line={"color": INK, "width": THIN},
-            hovertemplate="%{y:.3g} counts per keV/µm",
+            hovertemplate="%{customdata:.3g} counts per keV/µm",
             showlegend=False,
             **common,
         ),
@@ -468,6 +471,7 @@ def files_view(folder):
             "domain": upper,
             "anchor": "x2",
             "type": "log",
+            "range": [np.log10(SPECTRUM_BOTTOM), None],
             "title": {"text": "counts per keV/µm, log scale"},
             "dtick": 1,
             "exponentformat": "power",
@@ -604,11 +608,10 @@ def detectors_view(folder):
 
 
 def write_dashboard(results, path):
-    views = (
-        ("flight", "Flight", flight_view(results / "3_corrections")),
-        ("files", "Detector files", files_view(results / "4_dos_programs")),
-        ("detectors", "Two detectors", detectors_view(results / "5_decoder")),
-    )
+    views = [("flight", "Flight", flight_view(results / "3_corrections"))]
+    if (results / "4_dos_programs").is_dir():
+        views.append(("files", "Detector files", files_view(results / "4_dos_programs")))
+    views.append(("detectors", "Two detectors", detectors_view(results / "5_decoder")))
     buttons, sections = "", ""
     for view, label, figure in views:
         plot = plot_div(figure, f"{view}_plot", with_plotly=not sections)

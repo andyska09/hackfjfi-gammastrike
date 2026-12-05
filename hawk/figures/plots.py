@@ -405,6 +405,11 @@ def main():
     parser.add_argument("out", type=Path, help="the folder for the figures, for example results/2_plots")
     args = parser.parse_args()
     flight = read_dat(args.dat)
+    if np.isnan(without_zero_fixes(flight)[0].latitude).all():
+        raise SystemExit(
+            f"{args.dat} holds no GPS fix, so it has no route and no altitude to plot. "
+            "For a binary file, the figure of hawk.analysis.decoder shows the dose rates over time."
+        )
     args.out.mkdir(parents=True, exist_ok=True)
     stem = args.out / args.dat.stem
     plot_map(flight, args.dat.name, f"{stem}_map.png")
