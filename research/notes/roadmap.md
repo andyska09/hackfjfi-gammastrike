@@ -14,12 +14,14 @@ real data. The first probes of the data are in [task_choice.md](literature/task_
 | step | check that is not us |
 |:--|:--|
 | S1: `task1` → `.dat` | in every row, H / D equals the Q that the detector wrote |
-| S2: the map, the dose rate and the dose equivalent rate over time | the dose rate follows the altitude |
+| S2: the map, the dose rate and the dose equivalent rate over time (first draft done) | the dose rate follows the altitude |
 | S4: `E1906211.222` through the DOS programs | the alpha peak sits at 129 keV/µm |
 | S5: our own decoder for the binary files | the S4 outputs, value for value |
 | S3: faults in `task1` and their corrections | the speed and the climb rate of an airliner, and faults that we plant into clean S5 data |
 
 ## S2: plots
+
+**Status:** first draft done in `hawk/plots.py`. It still needs fixes.
 
 - Ask Ondřej at the start: the map with `cartopy` (a static PNG for the README, my pick) or
   with `folium` (an interactive map in the browser).
@@ -50,6 +52,8 @@ real data. The first probes of the data are in [task_choice.md](literature/task_
 4. Bonus: the same for `D2103241.243`, which writes another version of the format.
 
 ## S3: faults
+
+**Status:** started early. `hawk/corrections.py` corrects the zero fix and the `W` flag.
 
 Each fault gets a test that finds it, a physical reason, a correction (automatic where
 possible), and a flag in the output.

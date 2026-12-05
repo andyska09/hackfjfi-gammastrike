@@ -17,17 +17,20 @@ These are the words that we use, each with one meaning. The
 | cutoff rigidity | the lowest rigidity that a particle needs to reach a place through Earth's magnetic field | GV |
 | dead time | the time after a pulse in which the electronics cannot count | s |
 | dose equivalent $H$ | dose weighted by the quality factor: $H = Q \cdot D$ | Sv |
+| dose event | the data rows in which the mean quality factor $\bar{Q}$ is above 2 | |
 | dose rate | dose per time | Gy/h |
 | equivalent dose $H_T$ | dose in an organ, weighted by the kind of particle. A protection quantity, not measured | Sv |
 | event | one particle, with the particles that it sets free, that crosses the site | |
 | EXPACS, PARMA | the program and the model of JAEA for cosmic-ray doses in the atmosphere | |
 | Fano theorem | in the simple form of the task text: what counts is density times path length, so a thin gas can stand in for a speck of tissue | |
+| fold | the GPS fix with the largest longitude, where a route with wrong west longitudes turns back | |
 | Forbush decrease | a sudden drop of GCR for some days after a cloud of solar wind passes the Earth | |
 | galactic cosmic rays (GCR) | nuclei from outside the solar system, mostly protons | |
 | gamma cutoff | the value of $y$ below which the Hawk calls counts and dose "gamma": 10 keV/µm | keV/µm |
 | gas gain | the factor by which the avalanche multiplies the electrons | |
 | Geiger–Müller counter | a gas counter whose pulses all have the same size. It counts, but does not measure energy | |
 | GLE | ground level enhancement: a burst of particles from the Sun that detectors on the ground see | |
+| GPS fix | one position that the GPS measured: latitude, longitude and altitude at one time. A data row holds one fix or none | |
 | gray (Gy) | the unit of absorbed dose: 1 J/kg | |
 | hi-gain, lo-gain | the two MCAs of the Hawk: 256 bins of 0.1 keV/µm, and 1024 bins of 1.5 keV/µm | |
 | high voltage (HV) | the voltage on the anode | V |
@@ -39,9 +42,11 @@ These are the words that we use, each with one meaning. The
 | mean chord length $\bar{l}$ | the average length of random straight lines through the site: $2d/3$ for a sphere | µm |
 | mean quality factor $\bar{Q}$ | $H / D$ for a mixed field | |
 | microdosimetry | the study of energy in tiny volumes, one event at a time | |
+| orthographic map | a map that shows the Earth as you see it from far out in space | |
 | Poisson noise | the random spread of a count: about $\sqrt{N}$ for $N$ events | |
 | proportional counter | a gas counter whose pulse size is in proportion to the energy | |
 | quality factor $Q$ | a weight for harm, as a function of LET (ICRP 60) | |
+| rank correlation $\rho$ | Spearman's number from −1 to 1 for how well one quantity rises with another. It uses only the order of the values: 1 means that the two orders are the same | |
 | sievert (Sv) | the unit of dose equivalent | |
 | site | the tiny volume of tissue that the detector acts like: 2 µm across for the Hawk | µm |
 | solar modulation | the drop of GCR when the Sun is active | |
@@ -49,3 +54,4 @@ These are the words that we use, each with one meaning. The
 | TEPC | tissue-equivalent proportional counter | |
 | tissue-equivalent | made of nearly the same atoms as tissue, like A-150 plastic and TE gas | |
 | UTC | the reference time of the world | |
+| zero fix | a GPS fix at latitude 0°, longitude 0° and altitude 0 m: a fix that the GPS did not really measure | |
