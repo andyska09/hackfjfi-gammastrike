@@ -6,6 +6,7 @@ scratch/
 skills-lock.json
 task3data/
 *.local.*
+hawk/maps/
 
 research/code_sources/
 research/papers/*.pdf
