@@ -1,46 +1,44 @@
 # Roadmap: Task 2, Aviation Microdosimetry
 
-`S1` to `S5` are the sub-tasks of [ASSIGNMENT.md](../../assignments/2/ASSIGNMENT.md). The
-table of steps gives the order we do them. S3 comes before S4 and S5: `task1` is synthetic,
-so the binary files say nothing about its faults. The first probes of the data are in
+`S1` to `S5` are the sub-tasks of [ASSIGNMENT.md](../../assignments/2/ASSIGNMENT.md). All five are
+built. The method of each one is in [solution.md](solution.md). Each section below gives the status and
+the open points of one sub-task. The first probes of the data are in
 [task_choice.md](literature/task_choice.md).
 
 ## Rules
 
-- We cannot ask the guarantor. The data answers each open question.
 - One command makes each result in `results/`.
 - `results/` has one folder per task of ASSIGNMENT.md: `1_conversion`, `2_plots`, `3_corrections`,
   `4_dos_programs`, `5_decoder`.
 
 ## Steps
 
-| step | check that is not us |
-|:--|:--|
-| S1: `task1` → `.dat` | in every row, H / D equals the Q that the detector wrote |
-| S2: the map, the dose rate and the dose equivalent rate over time (first draft done) | the dose rate follows the altitude |
-| S3: faults in `task1` and their corrections | real GPS fixes that we hide and fill again, the straight line through the positions of the alpha peak, and a fault that we plant into clean rows of `task1` |
-| S4: `E1906211.222` through the DOS programs | the merged spectrum holds the total counts and the gamma counts that the detector wrote |
-| S5: our own decoder for the binary files | the outputs of the DOS programs, byte for byte |
+| step | state | check that is not us |
+|:--|:--|:--|
+| S1: `task1` → `.dat` | built | in every row, H / D equals the Q that the detector wrote |
+| S2: the map, the dose rate and the dose equivalent rate over time | built | the dose rate follows the altitude |
+| S3: faults in `task1` and their corrections | built | real GPS fixes that we hide and fill again, the straight line through the positions of the alpha peak, and a fault that we plant into clean rows of `task1` |
+| S4: `E1906211.222` through the DOS programs | built | the merged spectrum holds the total counts and the gamma counts that the detector wrote |
+| S5: our own decoder for the binary files, and the bonus file | built | the outputs of the DOS programs, byte for byte |
+| last: `README.md` and `AI_USE.md` | waits for Ondřej | |
 
 ## S2: plots
 
-**Status:** first draft done in `hawk/plots.py`. It still needs fixes.
+**Status:** built. `hawk/plots.py` draws the three figures of `results/2_plots/`: the map, the dashboard
+and the interactive globe. The method is in [solution.md](solution.md).
 
-- Ask Ondřej at the start: the map with `cartopy` (a static PNG for the README, my pick) or
-  with `folium` (an interactive map in the browser).
 - The raw route starts in the sea, because of the wrong `W` flag (see S3). It ends near New
   York, at 142 m.
 
 ## S4: the DOS programs in DOSBox-X
 
-**Status:** built for `E1906211.222`. `hawk/dos.py` runs both programs in DOSBox-X and writes the five
-files of `results/4_dos_programs/`. The method is in [solution.md](solution.md).
+**Status:** built. `hawk/dos.py` runs both programs in DOSBox-X on one binary file, and writes its five
+files to `results/4_dos_programs/`. The method is in [solution.md](solution.md).
 
 - The command needs DOSBox-X on the machine: `brew install dosbox-x`.
-- The file has no alpha peak, so the check is a count check.
-- `hawk/dos.py` also runs on the other two binary files. Their outputs in `results/4_dos_programs/` are
-  the reference for S5.
-- After S5 and the README: one spectrum before the HV drop at 12:27 and one after it.
+- `E1906211.222` has no alpha peak, so the check is a count check.
+- The results of the other two binary files are there too. They are the reference for S5.
+- Open, after the README: one spectrum before the HV drop at 12:27 and one after it.
 - Open: the plot of $y \cdot d(y)$ shows each channel. Ondřej decides on the real plot if the channels get
   grouped.
 
@@ -111,10 +109,3 @@ Open:
   temperature: the gamma dose stays flat, and the first row at −760 V reads like the rows
   after it. The dose correction rests on the 15 % rule of the task text. The README must say
   so.
-
-## Extras
-
-- PARMA, the model inside EXPACS, along the route of `task1`, against the measured dose rate.
-  Ondřej must accept the EXPACS conditions of use before the download.
-- An interactive map of the route.
-- One command that rebuilds every result from the raw files.
